@@ -1,0 +1,39 @@
+# Dependencies
+**/node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Build outputs
+**/dist/
+**/dist-ssr/
+**/build/
+
+# Test and coverage outputs
+**/coverage/
+
+# Logs
+**/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Generated files
+backend/generated/prisma/
+
+# Local editor and operating-system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# AI tool-specific skill folders
+backend/.agents/
+backend/.claude/
+backend/.windsurf/
