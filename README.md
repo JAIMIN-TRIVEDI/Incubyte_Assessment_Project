@@ -81,7 +81,7 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 - **Frontend Production Build (`npm run build` in `frontend/`):** Passed (`vite build` exited with code `0`).
 - **Configuration & Local Seeding:**
   - `backend/vitest.config.js`: Configures Vitest (`environment: "node"`, `pool: "forks"`, `include: ["tests/**/*.test.js"]`).
-  - `frontend/eslint.config.js`: ESLint flat configuration for `**/*.{js,jsx}` (`npm run lint` in `frontend/`).
+  - `frontend/eslint.config.js`: ESLint flat configuration for `**/*.{js,jsx}` (`npm run lint` in `frontend/`: 0 errors, 0 warnings).
   - `backend/prisma/seed.js`: Seeds initial categories locally (`node prisma/seed.js` from `backend/`); requires `DATABASE_URL` in `backend/.env` and an initialized PostgreSQL database (seeding has not been executed in this audit).
 
 ### Remaining Work

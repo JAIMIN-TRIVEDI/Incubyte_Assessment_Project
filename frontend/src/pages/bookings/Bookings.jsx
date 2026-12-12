@@ -49,8 +49,40 @@ function Bookings() {
   }, []);
 
   useEffect(() => {
-    fetchBookings();
-  }, [fetchBookings]);
+    let active = true;
+
+    async function loadBookings() {
+      try {
+        const response = await api.get("/bookings/my");
+        const data = response.data?.data;
+
+        const records = Array.isArray(data)
+          ? data
+          : data?.bookings || data?.results || [];
+
+        if (active) {
+          setBookings(records);
+          setError("");
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.response?.data?.message || "Unable to load bookings."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadBookings();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const payForBooking = async (booking) => {
     if (processingBookingId) return;
