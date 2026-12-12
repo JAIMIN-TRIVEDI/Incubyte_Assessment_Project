@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminRoute from "./components/AdminRoute";
 
 import Home from "./pages/Home";
 import Login from "./pages/auth/Login";
@@ -9,6 +10,7 @@ import Dashboard from "./pages/Dashboard";
 import Bookings from "./pages/bookings/Bookings";
 import EventDetails from "./pages/events/EventDetails";
 import BookingConfirmation from "./pages/bookings/BookingConfirmation";
+import AdminDashboard from "./pages/admin/AdminDashboard";
 
 function App() {
   return (
@@ -27,6 +29,9 @@ function App() {
               path="/booking-confirmation/:bookingId"
               element={<BookingConfirmation />}
             />
+          </Route>
+          <Route element={<AdminRoute />}>
+            <Route path="/admin" element={<AdminDashboard />} />
           </Route>
         </Routes>
       </AuthProvider>
