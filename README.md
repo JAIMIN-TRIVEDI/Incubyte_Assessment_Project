@@ -15,8 +15,8 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 
 ## Project Structure
 
-- `backend/` — Express API, Prisma schema & migrations, background schedulers, and Vitest unit tests
-- `frontend/` — React + Vite SPA (`Home`, `EventDetails`, `Login`, `Register`, `Dashboard`, `Bookings`, `BookingConfirmation`)
+- `backend/` — Express API, Prisma schema & migrations, background schedulers, `vitest.config.js`, `prisma/seed.js`, and Vitest unit tests
+- `frontend/` — React + Vite SPA (`Home`, `EventDetails`, `Login`, `Register`, `Dashboard`, `Bookings`, `BookingConfirmation`) and `eslint.config.js`
 - `.gitignore` — Root ignore rules (`.env*`, `node_modules/`, `backend/generated/prisma/`, build/coverage/log outputs, AI-tool skill folders)
 
 ---
@@ -79,6 +79,10 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
   - **Total:** 32 passed, 0 failed, 0 skipped (unit tests with mocked Prisma/Razorpay)
 - **Backend Syntax Checks (`node --check`):** Passed on `bookingCancellationService.js`, `bookingController.js`, `bookingRoutes.js`, and `paymentService.js`.
 - **Frontend Production Build (`npm run build` in `frontend/`):** Passed (`vite build` exited with code `0`).
+- **Configuration & Local Seeding:**
+  - `backend/vitest.config.js`: Configures Vitest (`environment: "node"`, `pool: "forks"`, `include: ["tests/**/*.test.js"]`).
+  - `frontend/eslint.config.js`: ESLint flat configuration for `**/*.{js,jsx}` (`npm run lint` in `frontend/`).
+  - `backend/prisma/seed.js`: Seeds initial categories locally (`node prisma/seed.js` from `backend/`); requires `DATABASE_URL` in `backend/.env` and an initialized PostgreSQL database (seeding has not been executed in this audit).
 
 ### Remaining Work
 - Add controller/route integration tests for `DELETE /api/bookings/:bookingId`
