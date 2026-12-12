@@ -105,4 +105,61 @@ describe("AdminDashboard", () => {
       ).toBeInTheDocument();
     });
   });
+
+  it("opens edit form prepopulated, submits PATCH /events/:id, and refreshes", async () => {
+    api.patch.mockResolvedValue({ data: { success: true } });
+
+    render(
+      <MemoryRouter>
+        <AdminDashboard />
+      </MemoryRouter>
+    );
+
+    await screen.findAllByText("Draft Gala");
+    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
+
+    const titleInput = screen.getByLabelText(/edit title/i);
+    expect(titleInput).toHaveValue("Draft Gala");
+
+    fireEvent.change(titleInput, { target: { value: "Updated Gala" } });
+    fireEvent.change(screen.getByLabelText(/edit description/i), {
+      target: { value: "Updated description" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith("/events/evt-1", {
+        title: "Updated Gala",
+        description: "Updated description",
+      });
+      expect(
+        screen.getByText("Event updated successfully.")
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("displays error when updating event fails and allows cancelling edit without API call", async () => {
+    api.patch.mockRejectedValue({
+      response: { data: { message: "Update failed." } },
+    });
+
+    render(
+      <MemoryRouter>
+        <AdminDashboard />
+      </MemoryRouter>
+    );
+
+    await screen.findAllByText("Draft Gala");
+    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /cancel edit/i }));
+    expect(api.patch).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
+    fireEvent.change(screen.getByLabelText(/edit description/i), {
+      target: { value: "Desc" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+    expect(await screen.findByText("Update failed.")).toBeInTheDocument();
+  });
 });

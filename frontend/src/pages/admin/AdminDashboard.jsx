@@ -25,6 +25,12 @@ function AdminDashboard() {
     totalQuantity: "",
   });
 
+  const [editingEventId, setEditingEventId] = useState("");
+  const [editForm, setEditForm] = useState({
+    title: "",
+    description: "",
+  });
+
   const loadAdminData = useCallback(async () => {
     try {
       const [eventsRes, categoriesRes, venuesRes] = await Promise.all([
@@ -163,6 +169,49 @@ function AdminDashboard() {
       await loadAdminData();
     } catch (err) {
       setError(err.response?.data?.message || "Unable to add ticket type.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleStartEdit = (ev) => {
+    setError("");
+    setMessage("");
+    setEditingEventId(ev.id);
+    setEditForm({
+      title: ev.title || "",
+      description: ev.description || "",
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingEventId("");
+    setEditForm({ title: "", description: "" });
+  };
+
+  const handleUpdateEvent = async (e) => {
+    e.preventDefault();
+    if (submitting || !editingEventId) return;
+
+    if (!editForm.title.trim() || !editForm.description.trim()) {
+      setError("Title and description are required.");
+      return;
+    }
+
+    setSubmitting(true);
+    setError("");
+    setMessage("");
+    try {
+      await api.patch(`/events/${editingEventId}`, {
+        title: editForm.title.trim(),
+        description: editForm.description.trim(),
+      });
+      setEditingEventId("");
+      setEditForm({ title: "", description: "" });
+      setMessage("Event updated successfully.");
+      await loadAdminData();
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to update event.");
     } finally {
       setSubmitting(false);
     }
@@ -333,6 +382,14 @@ function AdminDashboard() {
                 <strong>{ev.title}</strong> — <span>{ev.status}</span>
               </div>
               <div style={styles.actions}>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleStartEdit(ev)}
+                  style={styles.editBtn}
+                >
+                  Edit
+                </button>
                 {ev.status === "DRAFT" && (
                   <button
                     type="button"
@@ -358,6 +415,50 @@ function AdminDashboard() {
           ))
         )}
       </section>
+
+      {editingEventId && (
+        <section style={styles.card}>
+          <h2>Edit Event</h2>
+          <form onSubmit={handleUpdateEvent} style={styles.form}>
+            <label htmlFor="edit-event-title">Edit Title</label>
+            <input
+              id="edit-event-title"
+              value={editForm.title}
+              onChange={(e) =>
+                setEditForm((prev) => ({ ...prev, title: e.target.value }))
+              }
+              required
+            />
+
+            <label htmlFor="edit-event-description">Edit Description</label>
+            <textarea
+              id="edit-event-description"
+              value={editForm.description}
+              onChange={(e) =>
+                setEditForm((prev) => ({
+                  ...prev,
+                  description: e.target.value,
+                }))
+              }
+              required
+            />
+
+            <div style={styles.actions}>
+              <button type="submit" disabled={submitting} style={styles.button}>
+                {submitting ? "Saving..." : "Save Changes"}
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleCancelEdit}
+                style={styles.cancelBtn}
+              >
+                Cancel Edit
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
     </main>
   );
 }
@@ -400,6 +501,14 @@ const styles = {
     flexWrap: "wrap",
   },
   actions: { display: "flex", gap: "8px" },
+  editBtn: {
+    padding: "8px 12px",
+    borderRadius: "6px",
+    border: "none",
+    background: "#2563eb",
+    color: "white",
+    cursor: "pointer",
+  },
   publishBtn: {
     padding: "8px 12px",
     borderRadius: "6px",
