@@ -1,4 +1,4 @@
-﻿import prisma from "../config/database.js";
+import prisma from "../config/database.js";
 import { razorpay } from "../config/razorpay.js";
 import AppError from "../utils/AppError.js";
 import { verifyRazorpaySignature } from "../utils/razorpayVerification.js";
@@ -625,101 +625,7 @@ export async function confirmPaymentFromWebhook({
 
       const paymentUpdated = await tx.payment.updateMany({
         where: {
-          id# Final Git Preparation Audit — Incubyte Event Booking Platform
-
-Project:
-`D:\Jaimin_Files\Sem3\Incubyte_Assessment_Project`
-
-We are preparing to create the first meaningful commits in this newly initialized Git repository.
-
-The following work has been completed since the original audit:
-- Booking cancellation service and tests.
-- Booking cancellation API endpoint.
-- Booking cancellation UI.
-- Root `README.md` created as canonical documentation.
-
-## Strict restrictions
-- READ ONLY.
-- Do not stage, commit, reset, amend, or alter Git history.
-- Do not modify any files.
-- Do not install packages.
-- Do not expose secrets or `.env` values.
-- Do not invent historical development dates or claim reconstructed commits are historical.
-
-## Tasks
-
-### 1. Inspect current Git state
-Report:
-- Current branch.
-- Whether commits exist.
-- Exact `git status --short` output.
-- All tracked and untracked files.
-- Ignored files that should remain ignored.
-- Any accidentally exposed secrets or sensitive files among Git-eligible files. Inspect safely without printing secret values.
-
-### 2. Inspect the new changes
-Verify the actual contents and implementation of:
-- `bookingCancellationService.js`
-- `bookingCancellationService.test.js`
-- `bookingController.js`
-- `bookingRoutes.js`
-- `Bookings.jsx`
-- Root `README.md`
-
-Check whether the README accurately documents the cancellation feature, test results, limitations and remaining work.
-
-### 3. Prepare the complete commit plan
-Produce a detailed, feature-by-feature commit sequence based on actual file dependencies.
-
-Include:
-- Root repository configuration.
-- Backend project setup.
-- Prisma schema and initial migration.
-- Authentication.
-- Categories and venues.
-- Events and ticket types.
-- Booking creation.
-- Booking expiry.
-- Booking cancellation.
-- Razorpay integration.
-- Payment recovery and concurrency protection.
-- Webhook ingestion.
-- Webhook processing and retry scheduling.
-- Frontend setup.
-- Frontend authentication.
-- Frontend event browsing and booking.
-- Frontend cancellation.
-- Documentation and final verification.
-
-These are possible boundaries, not mandatory separate commits. Adjust them based on the actual code and dependencies.
-
-For every proposed commit include:
-1. Commit message.
-2. Exact file paths.
-3. Dependencies.
-4. Reason for grouping.
-5. Verification evidence available.
-
-Keep the README updated in the same commit as each related feature whenever appropriate. Avoid a documentation commit that falsely suggests the documentation was written earlier than it was.
-
-### 4. Identify submission requirements
-Report whether the repository currently contains:
-- Required AI conversation histories in `prompts/`.
-- AI co-author trailers (currently impossible to establish without commits).
-- Main README and historical handover.
-- Assessment-related test evidence.
-
-Identify missing items honestly.
-
-### 5. Ask for information needed before the first commit
-Do not guess:
-- The exact date on which I received the assessment.
-- The AI tool attribution name and email to use in commit trailers, if required by the assessment.
-
-## Final output
-Return the complete proposed commit sequence, exact file mapping, Git status, security findings and outstanding decisions.
-
-Do not stage or commit anything. Wait for my approval.: payment.id,
+          id: payment.id,
           status: { in: ["CREATED", "PENDING"] },
         },
         data: {

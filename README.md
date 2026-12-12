@@ -76,7 +76,7 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
   - `tests/services/bookingCancellationService.test.js`: 10 passed
   - `tests/services/paymentService.test.js`: 15 passed
   - `tests/services/webhookProcessor.test.js`: 7 passed
-  - **Total:** 32 passed, 0 failed (unit tests with mocked Prisma/Razorpay)
+  - **Total:** 32 passed, 0 failed, 0 skipped (unit tests with mocked Prisma/Razorpay)
 - **Backend Syntax Checks (`node --check`):** Passed on `bookingCancellationService.js`, `bookingController.js`, `bookingRoutes.js`, and `paymentService.js`.
 - **Frontend Production Build (`npm run build` in `frontend/`):** Passed (`vite build` exited with code `0`).
 
