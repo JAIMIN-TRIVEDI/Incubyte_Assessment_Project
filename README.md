@@ -15,9 +15,18 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 
 ## Project Structure
 
-- `backend/` — Express API, Prisma schema & migrations, background schedulers, `vitest.config.js`, `prisma/seed.js`, and Vitest unit tests
-- `frontend/` — React + Vite SPA (`Home`, `EventDetails`, `Login`, `Register`, `Dashboard`, `Bookings`, `BookingConfirmation`) and `eslint.config.js`
+- `backend/` — Express API, Prisma schema & migrations, background schedulers, `scripts/test-db.js`, `vitest.config.js`, `prisma/seed.js`, and Vitest unit/HTTP tests
+- `frontend/` — React + Vite SPA (`Home`, `EventDetails`, `Login`, `Register`, `Dashboard`, `Bookings`, `BookingConfirmation`, `AdminDashboard`) and `eslint.config.js`
 - `.gitignore` — Root ignore rules (`.env*`, `node_modules/`, `backend/generated/prisma/`, build/coverage/log outputs, AI-tool skill folders)
+
+---
+
+## Database Connection Diagnostics
+
+- **Script:** `backend/scripts/test-db.js`
+- **Command:** `npm run db:check` (from `backend/`)
+- **Behavior:** Verifies the PostgreSQL connection via Prisma (`SELECT current_database() AS database, current_user AS username, NOW() AS server_time`), logs the database name, username, and server time, and disconnects Prisma cleanly in `finally`.
+- **Requirement:** Requires `DATABASE_URL` configured in `backend/.env`.
 
 ---
 
@@ -63,13 +72,11 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 - Frontend SPA pages and production build
 
 ### Partially Implemented
-- **Automated Testing:** Unit tests cover `bookingCancellationService`, `paymentService`, and `webhookProcessor`, but controller/route integration tests, auth/event/booking-creation tests, and frontend tests are not yet present.
+- **Automated Testing:** 110 automated tests pass (81 backend across 8 files + 29 frontend across 10 files, 0 failed, 0 skipped) using mocked Prisma/Razorpay/API; live database and live Razorpay gateway end-to-end tests are not included.
 - **Schema-Prepared Modules:** `OAuthAccount`, `PaymentRefund`, `Notification`, and `AdminAuditLog` exist in `backend/prisma/schema.prisma` without active routes/services.
 
 ### Not Implemented
 - Automated refunds for paid (`CONFIRMED` / `CAPTURED`) bookings
-- `prompts/` directory containing unedited AI conversation histories
-- Git commit history (repository initialized on `main` with 0 commits)
 
 ### Verification Status
 - **Backend Tests (`npm test` in `backend/`):**
@@ -92,15 +99,51 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
   - `backend/prisma/seed.js`: Seeds initial categories locally (`node prisma/seed.js` from `backend/`); requires `DATABASE_URL` in `backend/.env` and an initialized PostgreSQL database (seeding has not been executed in this audit).
 
 ### Remaining Work
-- Add controller/route integration tests for `DELETE /api/bookings/:bookingId`
-- Expand unit/integration test coverage for auth, events, bookings, and frontend components
 - Evaluate/implement automated refunds if required
-- Add unedited AI conversation histories to `prompts/`
-- Create feature-by-feature Git commits
-- Perform final assessment requirement verification
+- Perform final assessment requirement verification before pushing to `origin`
 
 ---
 
 ## Documentation Maintenance Rule
 
 > Whenever a feature, bug fix, API, database migration, test suite, or frontend workflow changes, update this `README.md` in the same change set. Keep implementation status and test results synchronized with the actual codebase.
+
+---
+
+## My AI Usage
+
+### AI Tools Used
+- **ChatGPT**
+- **Antigravity**
+
+### Scope of AI Assistance
+- Reviewing application architecture and implementation.
+- Assisting with backend service implementation and debugging.
+- Assistance with payment recovery and booking cancellation logic.
+- Assistance with unit test development and debugging.
+- Reviewing frontend authentication and booking functionality.
+- Resolving frontend ESLint issues and reviewing React imports/exports.
+- Documentation and README improvements.
+
+### Human Responsibility
+- The developer reviewed all proposed changes.
+- The developer ran commands and reviewed test, build, and lint results.
+- The developer remained responsible for all implementation decisions and final verification.
+
+### Verification Evidence Currently Reported
+- **Backend tests (`npm test` in `backend/`):** 81 passed across 8 files, 0 failed, 0 skipped (mocked Prisma/Razorpay).
+- **Frontend tests (`npm test` in `frontend/`):** 29 passed across 10 files, 0 failed, 0 skipped (mocked API/Auth).
+- **Combined test total:** 110 passed across 18 files, 0 failed, 0 skipped.
+- **Frontend ESLint (`npm run lint` in `frontend/`):** 0 errors, 0 warnings.
+- **Frontend production build (`npm run build` in `frontend/`):** Successful (95 modules transformed).
+
+### Limitations
+- These results do not establish that every feature has integration or end-to-end test coverage.
+- Not every feature in the repository was developed using TDD.
+- AI-assisted code was not independently verified beyond the reported unit test, lint, and build checks.
+- One full Antigravity session transcript (`f0aa889e-a642-4516-af40-1b43619df738`) has been preserved in `prompts/antigravity-session-2026-12-12.jsonl` as a redacted copy of the original full JSONL transcript.
+- Earlier Antigravity session directories and ChatGPT histories are not included because access to other Antigravity session logs was denied in the sandbox and external ChatGPT exports were not provided.
+
+### Reflection on AI Impact
+- AI helped accelerate implementation, debugging, unit test development, and code review, and helped surface issues that might otherwise have taken longer to diagnose.
+- AI suggestions still required human review, local verification, and corrections, and did not replace understanding the system architecture or taking responsibility for the final implementation.
