@@ -72,12 +72,19 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 - Git commit history (repository initialized on `main` with 0 commits)
 
 ### Verification Status
-- **Backend Unit Tests (`npm test` in `backend/`):**
+- **Backend Tests (`npm test` in `backend/`):**
+  - `tests/controllers/authRoutes.test.js`: 9 passed (HTTP-level tests for `/api/auth`)
+  - `tests/controllers/bookingRoutes.test.js`: 12 passed (HTTP-level tests via `node:http` + `fetch` against `app.js`, `authenticate`, `bookingRoutes`, `bookingController`, and `bookingCancellationService` with mocked Prisma/JWT/Razorpay)
+  - `tests/controllers/eventRoutes.test.js`: 15 passed (HTTP-level tests for `/api/events`)
   - `tests/services/bookingCancellationService.test.js`: 10 passed
+  - `tests/services/bookingExpiryService.test.js`: 6 passed
   - `tests/services/paymentService.test.js`: 15 passed
+  - `tests/services/paymentVerification.test.js`: 7 passed
   - `tests/services/webhookProcessor.test.js`: 7 passed
-  - **Total:** 32 passed, 0 failed, 0 skipped (unit tests with mocked Prisma/Razorpay)
+  - **Total:** 81 passed, 0 failed, 0 skipped (mocked Prisma/Razorpay)
 - **Backend Syntax Checks (`node --check`):** Passed on `bookingCancellationService.js`, `bookingController.js`, `bookingRoutes.js`, and `paymentService.js`.
+- **Frontend Tests (`npm test` in `frontend/`):** 10 test files, 29 passed, 0 failed, 0 skipped (`AdminRoute.test.jsx`: 3, `AdminDashboard.test.jsx`: 5, `ProtectedRoute.test.jsx`: 3, `Login.test.jsx`: 2, `Register.test.jsx`: 2, `Dashboard.test.jsx`: 1, `Home.test.jsx`: 3, `EventDetails.test.jsx`: 5, `Bookings.test.jsx`: 2, `BookingConfirmation.test.jsx`: 3; Vitest + React Testing Library with mocked API/Auth)
+- **Combined Test Total:** 110 tests passed (81 backend + 29 frontend), 0 failed, 0 skipped
 - **Frontend Production Build (`npm run build` in `frontend/`):** Passed (`vite build` exited with code `0`).
 - **Configuration & Local Seeding:**
   - `backend/vitest.config.js`: Configures Vitest (`environment: "node"`, `pool: "forks"`, `include: ["tests/**/*.test.js"]`).
