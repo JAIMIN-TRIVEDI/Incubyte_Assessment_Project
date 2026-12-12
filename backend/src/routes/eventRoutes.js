@@ -8,6 +8,7 @@ import {
   getAdminEvents,
   updateEvent,
   cancelEvent,
+  deleteEvent,
 } from "../controllers/eventController.js";
 
 import authenticate from "../middlewares/authenticate.js";
@@ -48,6 +49,13 @@ router.patch(
   authenticate,
   authorize("ADMIN"),
   cancelEvent
+);
+
+router.delete(
+  "/:eventId",
+  authenticate,
+  authorize("ADMIN"),
+  deleteEvent
 );
 
 export default router;

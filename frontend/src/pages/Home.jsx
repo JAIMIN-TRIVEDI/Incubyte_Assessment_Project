@@ -9,8 +9,56 @@ function Home() {
   const [events, setEvents] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const fetchFilteredEvents = async (overrides = {}) => {
+    try {
+      setLoading(true);
+      setError("");
+      const params = {};
+      const qSearch = overrides.searchTerm ?? searchTerm;
+      const qStart = overrides.startDate ?? startDate;
+      const qEnd = overrides.endDate ?? endDate;
+      const qMin = overrides.minPrice ?? minPrice;
+      const qMax = overrides.maxPrice ?? maxPrice;
+
+      if (qSearch.trim()) params.search = qSearch.trim();
+      if (qStart) params.startDate = qStart;
+      if (qEnd) params.endDate = qEnd;
+      if (qMin !== "") params.minPrice = qMin;
+      if (qMax !== "") params.maxPrice = qMax;
+
+      const response = await api.get("/events", { params });
+      setEvents(response.data?.data?.events || []);
+    } catch (err) {
+      console.error("Homepage filter error:", err);
+      setError("Unable to load events. Please try again later.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClearFilters = () => {
+    setSelectedCategory("all");
+    setSearchTerm("");
+    setStartDate("");
+    setEndDate("");
+    setMinPrice("");
+    setMaxPrice("");
+    fetchFilteredEvents({
+      searchTerm: "",
+      startDate: "",
+      endDate: "",
+      minPrice: "",
+      maxPrice: "",
+    });
+  };
 
   useEffect(() => {
     const fetchHomeData = async () => {
@@ -118,6 +166,64 @@ function Home() {
               {events.length} events available
             </span>
           </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              fetchFilteredEvents();
+            }}
+            style={styles.searchFilterBar}
+          >
+            <input
+              aria-label="Search events"
+              placeholder="Search events..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              style={styles.filterInput}
+            />
+            <input
+              aria-label="Start date"
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              style={styles.filterInput}
+            />
+            <input
+              aria-label="End date"
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              style={styles.filterInput}
+            />
+            <input
+              aria-label="Min price"
+              type="number"
+              min="0"
+              placeholder="Min ₹"
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              style={styles.filterInput}
+            />
+            <input
+              aria-label="Max price"
+              type="number"
+              min="0"
+              placeholder="Max ₹"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              style={styles.filterInput}
+            />
+            <button type="submit" style={styles.heroButton}>
+              Apply Filters
+            </button>
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              style={styles.clearButton}
+            >
+              Clear Filters
+            </button>
+          </form>
 
           <div style={styles.categories}>
             <button
@@ -282,6 +388,29 @@ const styles = {
     borderRadius: "9px",
     textDecoration: "none",
     fontWeight: "bold",
+    border: "none",
+    cursor: "pointer",
+  },
+  searchFilterBar: {
+    display: "flex",
+    gap: "10px",
+    flexWrap: "wrap",
+    margin: "20px 0 10px",
+  },
+  filterInput: {
+    padding: "10px 12px",
+    borderRadius: "8px",
+    border: "1px solid #334155",
+    background: "#131b33",
+    color: "#f8fafc",
+  },
+  clearButton: {
+    padding: "10px 14px",
+    borderRadius: "8px",
+    border: "1px solid #475569",
+    background: "transparent",
+    color: "#e2e8f0",
+    cursor: "pointer",
   },
   eventSection: {
     maxWidth: "1200px",

@@ -173,6 +173,10 @@ export async function getEvents(req, res, next) {
             category,
             city,
             search,
+            startDate,
+            endDate,
+            minPrice,
+            maxPrice,
             page = "1",
             limit = "10",
         } = req.query;
@@ -210,6 +214,61 @@ export async function getEvents(req, res, next) {
                         equals: city.trim(),
                         mode: "insensitive",
                     },
+                },
+            };
+        }
+
+        if (startDate || endDate) {
+            where.startAt = {};
+            if (startDate) {
+                const parsedStart = new Date(startDate);
+                if (Number.isNaN(parsedStart.getTime())) {
+                    throw new AppError("Invalid startDate filter.", 400);
+                }
+                where.startAt.gte = parsedStart;
+            }
+            if (endDate) {
+                const parsedEnd = new Date(endDate);
+                if (Number.isNaN(parsedEnd.getTime())) {
+                    throw new AppError("Invalid endDate filter.", 400);
+                }
+                if (typeof endDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(endDate.trim())) {
+                    parsedEnd.setUTCHours(23, 59, 59, 999);
+                }
+                where.startAt.lte = parsedEnd;
+            }
+            if (where.startAt.gte && where.startAt.lte && where.startAt.gte > where.startAt.lte) {
+                throw new AppError("startDate cannot be after endDate.", 400);
+            }
+        }
+
+        if ((minPrice !== undefined && minPrice !== "") || (maxPrice !== undefined && maxPrice !== "")) {
+            const priceFilter = {};
+            if (minPrice !== undefined && minPrice !== "") {
+                const parsedMin = Number(minPrice);
+                if (Number.isNaN(parsedMin) || parsedMin < 0) {
+                    throw new AppError("Invalid minPrice filter.", 400);
+                }
+                priceFilter.gte = BigInt(Math.round(parsedMin * 100));
+            }
+            if (maxPrice !== undefined && maxPrice !== "") {
+                const parsedMax = Number(maxPrice);
+                if (Number.isNaN(parsedMax) || parsedMax < 0) {
+                    throw new AppError("Invalid maxPrice filter.", 400);
+                }
+                priceFilter.lte = BigInt(Math.round(parsedMax * 100));
+            }
+            if (
+                priceFilter.gte !== undefined &&
+                priceFilter.lte !== undefined &&
+                priceFilter.gte > priceFilter.lte
+            ) {
+                throw new AppError("minPrice cannot be greater than maxPrice.", 400);
+            }
+            where.ticketTypes = {
+                some: {
+                    isActive: true,
+                    pricePaise: priceFilter,
                 },
             };
         }
@@ -704,4 +763,58 @@ export async function cancelEvent(req, res, next) {
   } catch (error) {
     next(error);
   }
+}
+
+
+const EVENT_UUID_REGEX =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function deleteEvent(req, res, next) {
+    try {
+        const { eventId } = req.params;
+
+        if (!eventId || !EVENT_UUID_REGEX.test(eventId)) {
+            throw new AppError("Invalid event ID.", 400);
+        }
+
+        const event = await prisma.event.findUnique({
+            where: { id: eventId },
+            select: {
+                id: true,
+                _count: {
+                    select: {
+                        bookingItems: true,
+                    },
+                },
+            },
+        });
+
+        if (!event) {
+            throw new AppError("Event not found.", 404);
+        }
+
+        if (event._count.bookingItems > 0) {
+            throw new AppError(
+                "Cannot delete an event with existing bookings. Cancel the event instead.",
+                409
+            );
+        }
+
+        await prisma.$transaction(async (tx) => {
+            await tx.ticketType.deleteMany({
+                where: { eventId },
+            });
+
+            await tx.event.delete({
+                where: { id: eventId },
+            });
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Event deleted successfully.",
+        });
+    } catch (error) {
+        next(error);
+    }
 }

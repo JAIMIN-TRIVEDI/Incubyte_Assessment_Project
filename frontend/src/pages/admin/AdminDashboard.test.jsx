@@ -7,6 +7,7 @@ vi.mock("../../services/api", () => ({
     get: vi.fn(),
     post: vi.fn(),
     patch: vi.fn(),
+    delete: vi.fn(),
   },
 }));
 
@@ -161,5 +162,31 @@ describe("AdminDashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
 
     expect(await screen.findByText("Update failed.")).toBeInTheDocument();
+  });
+
+  it("deletes an event after confirmation and handles cancel/error", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    api.delete.mockResolvedValue({ data: { success: true } });
+
+    render(
+      <MemoryRouter>
+        <AdminDashboard />
+      </MemoryRouter>
+    );
+
+    await screen.findAllByText("Draft Gala");
+
+    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    expect(api.delete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    await waitFor(() => {
+      expect(api.delete).toHaveBeenCalledWith("/events/evt-1");
+      expect(
+        screen.getByText("Event deleted successfully.")
+      ).toBeInTheDocument();
+    });
+
+    confirmSpy.mockRestore();
   });
 });

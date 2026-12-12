@@ -151,6 +151,28 @@ function AdminDashboard() {
     }
   };
 
+  const handleDelete = async (eventId) => {
+    if (
+      submitting ||
+      !window.confirm("Are you sure you want to permanently delete this event?")
+    ) {
+      return;
+    }
+
+    setSubmitting(true);
+    setError("");
+    setMessage("");
+    try {
+      await api.delete(`/events/${eventId}`);
+      setMessage("Event deleted successfully.");
+      await loadAdminData();
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to delete event.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleAddTicketType = async (e) => {
     e.preventDefault();
     if (submitting || !ticketForm.eventId) return;
@@ -410,6 +432,14 @@ function AdminDashboard() {
                     Cancel Event
                   </button>
                 )}
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleDelete(ev.id)}
+                  style={styles.cancelBtn}
+                >
+                  Delete
+                </button>
               </div>
             </div>
           ))

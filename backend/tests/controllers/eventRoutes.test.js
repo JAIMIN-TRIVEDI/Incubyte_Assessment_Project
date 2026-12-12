@@ -13,6 +13,10 @@ vi.mock("../../src/config/database.js", () => ({
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      delete: vi.fn(),
+    },
+    ticketType: {
+      deleteMany: vi.fn(),
     },
     eventCategory: {
       findUnique: vi.fn(),
@@ -22,7 +26,9 @@ vi.mock("../../src/config/database.js", () => ({
       findUnique: vi.fn(),
       findFirst: vi.fn(),
     },
-    $transaction: vi.fn(async (ops) => Promise.all(ops)),
+    $transaction: vi.fn(async (arg) =>
+      typeof arg === "function" ? arg(prisma) : Promise.all(arg)
+    ),
   },
 }));
 
@@ -269,5 +275,119 @@ describe("Event Routes HTTP Integration (/api/events)", () => {
     });
     expect(res.status).toBe(200);
     expect(res.data.data.events).toHaveLength(1);
+  });
+
+  it("supports date and price filters on GET /api/events and rejects invalid values", async () => {
+    const invalidDate = await request("GET", "/api/events?startDate=not-a-date");
+    expect(invalidDate.status).toBe(400);
+
+    const invalidPrice = await request("GET", "/api/events?minPrice=-10");
+    expect(invalidPrice.status).toBe(400);
+
+    prisma.event.findMany.mockResolvedValue([]);
+    prisma.event.count.mockResolvedValue(0);
+
+    const res = await request(
+      "GET",
+      "/api/events?startDate=2026-12-01&endDate=2026-12-31&minPrice=100&maxPrice=500"
+    );
+    expect(res.status).toBe(200);
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          startAt: {
+            gte: expect.any(Date),
+            lte: expect.any(Date),
+          },
+          ticketTypes: {
+            some: {
+              isActive: true,
+              pricePaise: {
+                gte: 10000n,
+                lte: 50000n,
+              },
+            },
+          },
+        }),
+      })
+    );
+  });
+
+  it("handles DELETE /api/events/:eventId with auth, validation, conflict, and safe deletion", async () => {
+    const unauth = await request("DELETE", `/api/events/${eventId}`);
+    expect(unauth.status).toBe(401);
+
+    const forbidden = await request("DELETE", `/api/events/${eventId}`, {
+      role: "CUSTOMER",
+    });
+    expect(forbidden.status).toBe(403);
+
+    const invalidId = await request("DELETE", "/api/events/not-a-uuid", {
+      role: "ADMIN",
+    });
+    expect(invalidId.status).toBe(400);
+
+    prisma.event.findUnique.mockResolvedValueOnce(null);
+    const missing = await request("DELETE", `/api/events/${eventId}`, {
+      role: "ADMIN",
+    });
+    expect(missing.status).toBe(404);
+
+    prisma.event.findUnique.mockResolvedValueOnce({
+      id: eventId,
+      _count: { bookingItems: 2 },
+    });
+    const conflict = await request("DELETE", `/api/events/${eventId}`, {
+      role: "ADMIN",
+    });
+    expect(conflict.status).toBe(409);
+
+    prisma.event.findUnique.mockResolvedValueOnce({
+      id: eventId,
+      _count: { bookingItems: 0 },
+    });
+    prisma.ticketType.deleteMany.mockResolvedValue({ count: 1 });
+    prisma.event.delete.mockResolvedValue({ id: eventId });
+
+    const deleted = await request("DELETE", `/api/events/${eventId}`, {
+      role: "ADMIN",
+    });
+    expect(deleted.status).toBe(200);
+    expect(deleted.data.success).toBe(true);
+  });
+
+  it("includes the entire day (23:59:59.999Z) when endDate is a YYYY-MM-DD string", async () => {
+    prisma.event.findMany.mockResolvedValue([]);
+    prisma.event.count.mockResolvedValue(0);
+
+    const res = await request("GET", "/api/events?endDate=2026-12-31");
+
+    expect(res.status).toBe(200);
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          startAt: {
+            lte: new Date("2026-12-31T23:59:59.999Z"),
+          },
+        }),
+      })
+    );
+  });
+
+  it("rejects startDate > endDate with 400 without querying the database", async () => {
+    const res = await request(
+      "GET",
+      "/api/events?startDate=2026-12-31&endDate=2026-12-01"
+    );
+
+    expect(res.status).toBe(400);
+    expect(prisma.event.findMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects minPrice > maxPrice with 400 without querying the database", async () => {
+    const res = await request("GET", "/api/events?minPrice=500&maxPrice=100");
+
+    expect(res.status).toBe(400);
+    expect(prisma.event.findMany).not.toHaveBeenCalled();
   });
 });
