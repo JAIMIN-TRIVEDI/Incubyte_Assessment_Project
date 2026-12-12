@@ -17,6 +17,10 @@ const txMock = {
   payment: {
     findFirst: vi.fn(),
   },
+  paymentRefund: {
+    findFirst: vi.fn(),
+    create: vi.fn(),
+  },
 };
 
 vi.mock("../../src/config/database.js", () => ({
@@ -287,19 +291,38 @@ describe("Booking Routes HTTP Integration (POST /api/bookings & DELETE /api/book
       expect(txMock.ticketType.updateMany).not.toHaveBeenCalled();
     });
 
-    it("rejects paid/confirmed booking safely with 409", async () => {
+    it("cancels a CONFIRMED booking before event start and records PENDING refund", async () => {
       txMock.booking.findUnique.mockResolvedValue({
         id: validBookingId,
         userId,
         bookingReference: "EVT-TEST-001",
         status: "CONFIRMED",
-        expiresAt: futureExpiry,
-        items: [],
+        expiresAt: null,
+        items: [
+          {
+            id: "item-1",
+            ticketTypeId: ticketTypeId1,
+            quantity: 2,
+            status: "CONFIRMED",
+            event: { id: "event-1", startAt: futureDate },
+          },
+        ],
       });
+      txMock.payment.findFirst.mockResolvedValue({
+        id: "payment-1",
+        status: "SUCCESS",
+        amountPaise: 100000n,
+      });
+      txMock.paymentRefund.findFirst.mockResolvedValue(null);
+      txMock.paymentRefund.create.mockResolvedValue({ id: "refund-1", status: "PENDING" });
+      txMock.booking.updateMany.mockResolvedValue({ count: 1 });
+      txMock.ticketType.updateMany.mockResolvedValue({ count: 1 });
+      txMock.bookingItem.updateMany.mockResolvedValue({ count: 1 });
 
       const res = await request("DELETE", `/api/bookings/${validBookingId}`);
-      expect(res.status).toBe(409);
-      expect(txMock.booking.updateMany).not.toHaveBeenCalled();
+      expect(res.status).toBe(200);
+      expect(res.data.data.booking.status).toBe("CANCELLED");
+      expect(res.data.data.booking.refundStatus).toBe("PENDING");
     });
 
     it("cancels an eligible pending booking and restores inventory", async () => {

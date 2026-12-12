@@ -5,8 +5,10 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
- * Cancel an unpaid PENDING booking owned by the requesting user,
- * restoring reserved ticket inventory atomically.
+ * Cancel an eligible PENDING or CONFIRMED booking owned by the requesting user,
+ * restoring reserved or sold ticket inventory atomically.
+ * For CONFIRMED bookings with a succeeded payment, records a PENDING refund
+ * without initiating an automated Razorpay refund call.
  */
 export async function cancelUserBooking(bookingId, userId) {
   if (!bookingId || typeof bookingId !== "string" || !UUID_REGEX.test(bookingId)) {
@@ -34,7 +36,7 @@ export async function cancelUserBooking(bookingId, userId) {
               event: {
                 select: {
                   id: true,
-                  startDatetime: true,
+                  startAt: true,
                 },
               },
             },
@@ -58,39 +60,37 @@ export async function cancelUserBooking(bookingId, userId) {
         throw new AppError("This booking has already expired.", 409);
       }
 
-      if (booking.status === "CONFIRMED") {
-        throw new AppError(
-          "Paid bookings cannot be cancelled online because automated refunds are not supported.",
-          409
-        );
-      }
-
-      if (booking.status !== "PENDING") {
+      if (booking.status !== "PENDING" && booking.status !== "CONFIRMED") {
         throw new AppError("This booking cannot be cancelled.", 409);
       }
 
-      if (booking.expiresAt && booking.expiresAt <= now) {
+      const isConfirmed = booking.status === "CONFIRMED";
+
+      if (!isConfirmed && booking.expiresAt && booking.expiresAt <= now) {
         throw new AppError("This booking has already expired.", 409);
       }
 
-      const paidPayment = await tx.payment.findFirst({
-        where: {
-          bookingId: booking.id,
-          status: { in: ["CAPTURED", "AUTHORIZED"] },
-        },
-        select: { id: true, status: true },
-      });
+      if (!isConfirmed) {
+        const paidPayment = await tx.payment.findFirst({
+          where: {
+            bookingId: booking.id,
+            status: { in: ["CAPTURED", "AUTHORIZED"] },
+          },
+          select: { id: true, status: true },
+        });
 
-      if (paidPayment) {
-        throw new AppError(
-          "Paid bookings cannot be cancelled online because automated refunds are not supported.",
-          409
-        );
+        if (paidPayment) {
+          throw new AppError(
+            "Paid bookings cannot be cancelled online because automated refunds are not supported.",
+            409
+          );
+        }
       }
 
-      const hasStartedEvent = booking.items.some(
-        (item) => item.event?.startDatetime && item.event.startDatetime <= now
-      );
+      const hasStartedEvent = booking.items.some((item) => {
+        const eventStart = item.event?.startAt || item.event?.startDatetime;
+        return eventStart && eventStart <= now;
+      });
 
       if (hasStartedEvent) {
         throw new AppError(
@@ -99,13 +99,13 @@ export async function cancelUserBooking(bookingId, userId) {
         );
       }
 
-      // Atomically claim the PENDING booking so concurrent requests
+      // Atomically claim the booking so concurrent requests
       // cannot restore inventory more than once.
       const claimed = await tx.booking.updateMany({
         where: {
           id: booking.id,
           userId,
-          status: "PENDING",
+          status: booking.status,
         },
         data: {
           status: "CANCELLED",
@@ -119,18 +119,31 @@ export async function cancelUserBooking(bookingId, userId) {
         );
       }
 
-      const pendingItems = booking.items.filter((item) => item.status === "PENDING");
+      const targetItemStatus = isConfirmed ? "CONFIRMED" : "PENDING";
+      const itemsToRestore = booking.items.filter(
+        (item) => item.status === targetItemStatus
+      );
 
-      for (const item of pendingItems) {
-        const released = await tx.ticketType.updateMany({
-          where: {
-            id: item.ticketTypeId,
-            reservedQuantity: { gte: item.quantity },
-          },
-          data: {
-            reservedQuantity: { decrement: item.quantity },
-          },
-        });
+      for (const item of itemsToRestore) {
+        const released = isConfirmed
+          ? await tx.ticketType.updateMany({
+              where: {
+                id: item.ticketTypeId,
+                soldQuantity: { gte: item.quantity },
+              },
+              data: {
+                soldQuantity: { decrement: item.quantity },
+              },
+            })
+          : await tx.ticketType.updateMany({
+              where: {
+                id: item.ticketTypeId,
+                reservedQuantity: { gte: item.quantity },
+              },
+              data: {
+                reservedQuantity: { decrement: item.quantity },
+              },
+            });
 
         if (released.count !== 1) {
           throw new AppError(
@@ -140,11 +153,11 @@ export async function cancelUserBooking(bookingId, userId) {
         }
       }
 
-      if (pendingItems.length > 0) {
+      if (itemsToRestore.length > 0) {
         await tx.bookingItem.updateMany({
           where: {
             bookingId: booking.id,
-            status: "PENDING",
+            status: targetItemStatus,
           },
           data: {
             status: "CANCELLED",
@@ -154,11 +167,48 @@ export async function cancelUserBooking(bookingId, userId) {
         });
       }
 
+      let refundStatus = null;
+
+      if (isConfirmed) {
+        const succeededPayment = await tx.payment.findFirst({
+          where: {
+            bookingId: booking.id,
+            status: "SUCCESS",
+          },
+          select: {
+            id: true,
+            amountPaise: true,
+          },
+        });
+
+        if (succeededPayment) {
+          const existingRefund = await tx.paymentRefund.findFirst({
+            where: { paymentId: succeededPayment.id },
+            select: { id: true, status: true },
+          });
+
+          if (!existingRefund) {
+            await tx.paymentRefund.create({
+              data: {
+                paymentId: succeededPayment.id,
+                status: "PENDING",
+                amountPaise: succeededPayment.amountPaise,
+                reason: "Customer cancelled confirmed booking.",
+              },
+            });
+            refundStatus = "PENDING";
+          } else {
+            refundStatus = existingRefund.status;
+          }
+        }
+      }
+
       return {
         id: booking.id,
         bookingReference: booking.bookingReference,
         status: "CANCELLED",
-        restoredItemCount: pendingItems.length,
+        restoredItemCount: itemsToRestore.length,
+        refundStatus,
       };
     },
     {

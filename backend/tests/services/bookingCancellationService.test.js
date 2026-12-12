@@ -8,6 +8,10 @@ const txMock = {
   payment: {
     findFirst: vi.fn(),
   },
+  paymentRefund: {
+    findFirst: vi.fn(),
+    create: vi.fn(),
+  },
   bookingItem: {
     findMany: vi.fn(),
     updateMany: vi.fn(),
@@ -61,6 +65,8 @@ describe("Booking Cancellation Service - cancelUserBooking", () => {
     });
 
     txMock.payment.findFirst.mockResolvedValue(null);
+    txMock.paymentRefund.findFirst.mockResolvedValue(null);
+    txMock.paymentRefund.create.mockResolvedValue({ id: "refund-1", status: "PENDING" });
     txMock.booking.updateMany.mockResolvedValue({ count: 1 });
     txMock.ticketType.updateMany.mockResolvedValue({ count: 1 });
     txMock.bookingItem.updateMany.mockResolvedValue({ count: 2 });
@@ -112,6 +118,7 @@ describe("Booking Cancellation Service - cancelUserBooking", () => {
       bookingReference: "EVT-TEST-001",
       status: "CANCELLED",
       restoredItemCount: 2,
+      refundStatus: null,
     });
   });
 
@@ -205,21 +212,66 @@ describe("Booking Cancellation Service - cancelUserBooking", () => {
     expect(txMock.ticketType.updateMany).not.toHaveBeenCalled();
   });
 
-  it("safely rejects paid/confirmed bookings without cancelling or refunding", async () => {
+  it("cancels a CONFIRMED booking before event start, restores soldQuantity, and records a PENDING refund", async () => {
     txMock.booking.findUnique.mockResolvedValue({
       id: validBookingId,
       userId,
       bookingReference: "EVT-TEST-001",
       status: "CONFIRMED",
-      expiresAt: futureExpiry,
-      items: [],
+      expiresAt: null,
+      items: [
+        {
+          id: "item-1",
+          ticketTypeId: "ticket-1",
+          quantity: 2,
+          status: "CONFIRMED",
+          event: { id: "event-1", startDatetime: futureDate, startAt: futureDate },
+        },
+      ],
     });
 
-    await expect(cancelUserBooking(validBookingId, userId)).rejects.toMatchObject({
-      statusCode: 409,
+    txMock.payment.findFirst.mockResolvedValue({
+      id: "payment-1",
+      status: "SUCCESS",
+      amountPaise: 150000n,
     });
-    expect(txMock.booking.updateMany).not.toHaveBeenCalled();
-    expect(txMock.ticketType.updateMany).not.toHaveBeenCalled();
+
+    const result = await cancelUserBooking(validBookingId, userId);
+
+    expect(txMock.booking.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: validBookingId,
+        userId,
+        status: "CONFIRMED",
+      },
+      data: {
+        status: "CANCELLED",
+      },
+    });
+    expect(txMock.ticketType.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "ticket-1",
+        soldQuantity: { gte: 2 },
+      },
+      data: {
+        soldQuantity: { decrement: 2 },
+      },
+    });
+    expect(txMock.paymentRefund.create).toHaveBeenCalledWith({
+      data: {
+        paymentId: "payment-1",
+        status: "PENDING",
+        amountPaise: 150000n,
+        reason: "Customer cancelled confirmed booking.",
+      },
+    });
+    expect(result).toEqual({
+      id: validBookingId,
+      bookingReference: "EVT-TEST-001",
+      status: "CANCELLED",
+      restoredItemCount: 1,
+      refundStatus: "PENDING",
+    });
   });
 
   it("safely rejects pending booking when a captured/paid payment record exists", async () => {

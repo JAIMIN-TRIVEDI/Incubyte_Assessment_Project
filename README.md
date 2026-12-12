@@ -49,9 +49,9 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 ### Booking Cancellation (`DELETE /api/bookings/:bookingId`)
 - **Authentication & Ownership:** Protected by `authenticate`; only `booking.userId === req.user.id` may cancel (even `ADMIN` cannot cancel another user's booking via this endpoint).
 - **Validation:** Rejects non-UUID `bookingId` (`400`), nonexistent bookings (`404`), already-cancelled (`409`), expired (`409`), and bookings where any item's event has already started (`409`).
-- **Paid Booking Safety:** Rejects `CONFIRMED` bookings and `PENDING` bookings with `CAPTURED` or `AUTHORIZED` payments (`409`) because automated refunds are not implemented. Never marks paid bookings `CANCELLED` or `REFUNDED`, and never calls live Razorpay refund APIs.
-- **Inventory & Concurrency:** Runs in `prisma.$transaction(..., { isolationLevel: "Serializable" })`, atomically claiming the `PENDING` booking via `tx.booking.updateMany` (`claimed.count === 1`) before decrementing `ticketType.reservedQuantity` (`gte: item.quantity`) across all `PENDING` booking items and marking them `CANCELLED`.
-- **Frontend (`frontend/src/pages/bookings/Bookings.jsx`):** Displays a **Cancel Booking** button only for `PENDING` bookings, prompts with `window.confirm`, shows loading (`Cancelling...`) and success/error feedback, and refreshes bookings via `fetchBookings()`.
+- **Paid Booking Safety:** `CONFIRMED` bookings can be cancelled before event start, restoring `soldQuantity` and creating a `PaymentRefund` record with `status: "PENDING"` for manual processing. Never marks payments `REFUNDED` without actual refund confirmation, and never calls live Razorpay refund APIs.
+- **Inventory & Concurrency:** Runs in `prisma.$transaction(..., { isolationLevel: "Serializable" })`, atomically claiming the `PENDING` or `CONFIRMED` booking via `tx.booking.updateMany` (`claimed.count === 1`) before decrementing `reservedQuantity` or `soldQuantity` (`gte: item.quantity`) across all matching booking items and marking them `CANCELLED`.
+- **Frontend (`frontend/src/pages/bookings/Bookings.jsx`):** Displays a **Cancel Booking** button for eligible `PENDING` and `CONFIRMED` bookings, prompts with `window.confirm`, shows loading (`Cancelling...`) and success/refund-pending/error feedback, and refreshes bookings via `fetchBookings()`.
 
 ### Payments & Webhooks (`/api/payments`, `/api/webhooks`)
 - `POST /api/payments/create-order` — Creates or reuses Razorpay orders, with order recovery via `findRazorpayOrderForPayment()` when `gatewayOrderId` is missing or `razorpay.orders.create()` fails (leaving active payments recoverable rather than marking them `FAILED`).
@@ -72,7 +72,7 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 - Frontend SPA pages and production build
 
 ### Partially Implemented
-- **Automated Testing:** 110 automated tests pass (81 backend across 8 files + 29 frontend across 10 files, 0 failed, 0 skipped) using mocked Prisma/Razorpay/API; live database and live Razorpay gateway end-to-end tests are not included.
+- **Automated Testing:** 111 automated tests pass (81 backend across 8 files + 30 frontend across 10 files, 0 failed, 0 skipped) using mocked Prisma/Razorpay/API; live database and live Razorpay gateway end-to-end tests are not included.
 - **Schema-Prepared Modules:** `OAuthAccount`, `PaymentRefund`, `Notification`, and `AdminAuditLog` exist in `backend/prisma/schema.prisma` without active routes/services.
 
 ### Not Implemented
@@ -90,8 +90,8 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
   - `tests/services/webhookProcessor.test.js`: 7 passed
   - **Total:** 81 passed, 0 failed, 0 skipped (mocked Prisma/Razorpay)
 - **Backend Syntax Checks (`node --check`):** Passed on `bookingCancellationService.js`, `bookingController.js`, `bookingRoutes.js`, and `paymentService.js`.
-- **Frontend Tests (`npm test` in `frontend/`):** 10 test files, 29 passed, 0 failed, 0 skipped (`AdminRoute.test.jsx`: 3, `AdminDashboard.test.jsx`: 5, `ProtectedRoute.test.jsx`: 3, `Login.test.jsx`: 2, `Register.test.jsx`: 2, `Dashboard.test.jsx`: 1, `Home.test.jsx`: 3, `EventDetails.test.jsx`: 5, `Bookings.test.jsx`: 2, `BookingConfirmation.test.jsx`: 3; Vitest + React Testing Library with mocked API/Auth)
-- **Combined Test Total:** 110 tests passed (81 backend + 29 frontend), 0 failed, 0 skipped
+- **Frontend Tests (`npm test` in `frontend/`):** 10 test files, 30 passed, 0 failed, 0 skipped (`AdminRoute.test.jsx`: 3, `AdminDashboard.test.jsx`: 5, `ProtectedRoute.test.jsx`: 3, `Login.test.jsx`: 2, `Register.test.jsx`: 2, `Dashboard.test.jsx`: 1, `Home.test.jsx`: 3, `EventDetails.test.jsx`: 5, `Bookings.test.jsx`: 3, `BookingConfirmation.test.jsx`: 3; Vitest + React Testing Library with mocked API/Auth)
+- **Combined Test Total:** 111 tests passed (81 backend + 30 frontend), 0 failed, 0 skipped
 - **Frontend Production Build (`npm run build` in `frontend/`):** Passed (`vite build` exited with code `0`).
 - **Configuration & Local Seeding:**
   - `backend/vitest.config.js`: Configures Vitest (`environment: "node"`, `pool: "forks"`, `include: ["tests/**/*.test.js"]`).
@@ -132,8 +132,8 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 
 ### Verification Evidence Currently Reported
 - **Backend tests (`npm test` in `backend/`):** 81 passed across 8 files, 0 failed, 0 skipped (mocked Prisma/Razorpay).
-- **Frontend tests (`npm test` in `frontend/`):** 29 passed across 10 files, 0 failed, 0 skipped (mocked API/Auth).
-- **Combined test total:** 110 passed across 18 files, 0 failed, 0 skipped.
+- **Frontend tests (`npm test` in `frontend/`):** 30 passed across 10 files, 0 failed, 0 skipped (mocked API/Auth).
+- **Combined test total:** 111 passed across 18 files, 0 failed, 0 skipped.
 - **Frontend ESLint (`npm run lint` in `frontend/`):** 0 errors, 0 warnings.
 - **Frontend production build (`npm run build` in `frontend/`):** Successful (95 modules transformed).
 

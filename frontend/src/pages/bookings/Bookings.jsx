@@ -309,14 +309,57 @@ function Bookings() {
           )}
 
           {booking.status === "CONFIRMED" && (
-            <button
-              style={styles.confirmationButton}
-              onClick={() =>
-                navigate(`/booking-confirmation/${booking.id}`)
-              }
-            >
-              View Confirmation
-            </button>
+            <>
+              <button
+                style={styles.confirmationButton}
+                onClick={() =>
+                  navigate(`/booking-confirmation/${booking.id}`)
+                }
+              >
+                View Confirmation
+              </button>
+
+              <button
+                style={styles.cancelButton}
+                disabled={Boolean(processingBookingId || cancellingBookingId)}
+                onClick={async () => {
+                  if (
+                    !window.confirm(
+                      "Are you sure you want to cancel this booking?"
+                    )
+                  ) {
+                    return;
+                  }
+
+                  setError("");
+                  setPaymentMessage("");
+                  setCancellingBookingId(booking.id);
+
+                  try {
+                    const res = await api.delete(`/bookings/${booking.id}`);
+                    const refundStatus =
+                      res.data?.data?.booking?.refundStatus;
+                    setPaymentMessage(
+                      refundStatus === "PENDING"
+                        ? "Booking cancelled. Refund is pending manual processing."
+                        : "Booking cancelled successfully."
+                    );
+                    await fetchBookings();
+                  } catch (err) {
+                    setError(
+                      err.response?.data?.message ||
+                        "Unable to cancel booking."
+                    );
+                  } finally {
+                    setCancellingBookingId(null);
+                  }
+                }}
+              >
+                {cancellingBookingId === booking.id
+                  ? "Cancelling..."
+                  : "Cancel Booking"}
+              </button>
+            </>
           )}
 
           <p style={styles.muted}>

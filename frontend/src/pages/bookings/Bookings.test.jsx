@@ -95,4 +95,58 @@ describe("Bookings Page", () => {
 
     confirmSpy.mockRestore();
   });
+
+  it("cancels a CONFIRMED booking and shows refund-pending feedback", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    api.get
+      .mockResolvedValueOnce({
+        data: {
+          data: {
+            bookings: [
+              {
+                id: "booking-2",
+                bookingReference: "EVT-1002",
+                status: "CONFIRMED",
+                totalAmountPaise: "150000",
+                currency: "INR",
+                createdAt: new Date().toISOString(),
+                items: [],
+              },
+            ],
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: { data: { bookings: [] } },
+      });
+
+    api.delete.mockResolvedValue({
+      data: {
+        success: true,
+        data: { booking: { status: "CANCELLED", refundStatus: "PENDING" } },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <Bookings />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /cancel booking/i })
+    );
+
+    await waitFor(() => {
+      expect(api.delete).toHaveBeenCalledWith("/bookings/booking-2");
+      expect(
+        screen.getByText(
+          "Booking cancelled. Refund is pending manual processing."
+        )
+      ).toBeInTheDocument();
+    });
+
+    confirmSpy.mockRestore();
+  });
 });
