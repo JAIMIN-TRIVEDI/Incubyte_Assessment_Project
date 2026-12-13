@@ -78,8 +78,13 @@ describe("EventDetails Page", () => {
     api.get.mockResolvedValue({ data: { data: { event: sampleEvent } } });
     renderPage();
 
-    expect(await screen.findByText("Rock Concert")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Rock Concert" })
+    ).toBeInTheDocument();
     expect(screen.getByText(/VIP/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.title).toBe("Rock Concert | Evently");
+    });
     expect(api.get).toHaveBeenCalledWith("/events/evt-1");
   });
 
@@ -99,10 +104,12 @@ describe("EventDetails Page", () => {
     });
 
     renderPage();
-    await screen.findByText("Rock Concert");
+    await screen.findByRole("heading", { name: "Rock Concert" });
 
-    fireEvent.click(screen.getByRole("button", { name: "+" }));
-    fireEvent.click(screen.getByRole("button", { name: /continue to booking/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /increase vip quantity/i })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /reserve tickets/i }));
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalledWith("/bookings", {
@@ -121,13 +128,87 @@ describe("EventDetails Page", () => {
     });
 
     renderPage();
-    await screen.findByText("Rock Concert");
+    await screen.findByRole("heading", { name: "Rock Concert" });
 
-    fireEvent.click(screen.getByRole("button", { name: "+" }));
-    fireEvent.click(screen.getByRole("button", { name: /continue to booking/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /increase vip quantity/i })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /reserve tickets/i }));
 
     expect(
       await screen.findByText("Not enough tickets available.")
     ).toBeInTheDocument();
+  });
+
+  it("handles multiple ticket types, sold-out tickets, quantity boundaries, and total calculation", async () => {
+    api.get.mockResolvedValue({
+      data: {
+        data: {
+          event: {
+            ...sampleEvent,
+            venue: { name: "Open Grounds" },
+            ticketTypes: [
+              {
+                id: "tt-1",
+                name: "VIP",
+                pricePaise: "150000",
+                availableQuantity: 2,
+              },
+              {
+                id: "tt-2",
+                name: "General",
+                pricePaise: "50000",
+                availableQuantity: 5,
+              },
+              {
+                id: "tt-3",
+                name: "Early Bird",
+                pricePaise: "25000",
+                availableQuantity: 0,
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    renderPage();
+    await screen.findByRole("heading", { name: "Rock Concert" });
+
+    const incEarly = screen.getByRole("button", {
+      name: /increase early bird quantity/i,
+    });
+    expect(incEarly).toBeDisabled();
+
+    const incVip = screen.getByRole("button", {
+      name: /increase vip quantity/i,
+    });
+    const incGen = screen.getByRole("button", {
+      name: /increase general quantity/i,
+    });
+
+    fireEvent.click(incVip);
+    fireEvent.click(incVip);
+    expect(incVip).toBeDisabled();
+    fireEvent.click(incGen);
+
+    expect(screen.getByText("₹3,500")).toBeInTheDocument();
+  });
+
+  it("shows Reserving... while booking request is in flight", async () => {
+    api.get.mockResolvedValue({ data: { data: { event: sampleEvent } } });
+    api.post.mockReturnValue(new Promise(() => {}));
+
+    renderPage();
+    await screen.findByRole("heading", { name: "Rock Concert" });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /increase vip quantity/i })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /reserve tickets/i }));
+
+    expect(
+      screen.getByRole("button", { name: /reserving\.\.\./i })
+    ).toBeDisabled();
   });
 });

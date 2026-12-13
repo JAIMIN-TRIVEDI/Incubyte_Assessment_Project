@@ -48,7 +48,9 @@ describe("Home Page", () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText("Incubyte Tech Conf")).toBeInTheDocument();
+    expect(
+      (await screen.findAllByText("Incubyte Tech Conf")).length
+    ).toBeGreaterThan(0);
   });
 
   it("shows error state when loading events fails", async () => {
@@ -92,7 +94,9 @@ describe("Home Page", () => {
       });
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /clear filters/i })[0]
+    );
 
     await waitFor(() => {
       expect(api.get).toHaveBeenLastCalledWith("/events", { params: {} });

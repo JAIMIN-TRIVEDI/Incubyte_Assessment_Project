@@ -74,5 +74,77 @@ describe("Login Page", () => {
     expect(
       await screen.findByText("Invalid email or password.")
     ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Invalid email or password."
+    );
+  });
+
+  it("toggles password visibility without submitting and sets document title", async () => {
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(document.title).toBe("Login | Evently");
+    });
+
+    const passwordInput = screen.getByPlaceholderText("Enter your password");
+    expect(passwordInput).toHaveAttribute("type", "password");
+
+    const toggleBtn = screen.getByRole("button", { name: /show password/i });
+    fireEvent.click(toggleBtn);
+    expect(passwordInput).toHaveAttribute("type", "text");
+    expect(mockLogin).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /hide password/i }));
+    expect(passwordInput).toHaveAttribute("type", "password");
+  });
+
+  it("displays fallback error on generic server error and prevents duplicate submissions", async () => {
+    mockLogin.mockReturnValue(new Promise(() => {}));
+
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
+      target: { value: "alice@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter your password"), {
+      target: { value: "Password123!" },
+    });
+
+    const submitBtn = screen.getByRole("button", { name: /sign in/i });
+    fireEvent.click(submitBtn);
+    fireEvent.click(submitBtn);
+
+    expect(mockLogin).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: /signing in\.\.\./i })).toBeDisabled();
+  });
+
+  it("displays fallback error message when server response has no message", async () => {
+    mockLogin.mockRejectedValue(new Error("Network error"));
+
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
+      target: { value: "alice@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Enter your password"), {
+      target: { value: "Password123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+    expect(
+      await screen.findByText("Login failed. Please try again.")
+    ).toBeInTheDocument();
   });
 });

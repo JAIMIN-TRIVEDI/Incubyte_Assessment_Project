@@ -1,8 +1,45 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  Calendar,
+  Eye,
+  EyeOff,
+  Laptop,
+  Lock,
+  Mail,
+  Mic,
+  Music,
+  Star,
+  Theater,
+  Ticket,
+  Trophy,
+  User,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { useAuth } from "../../context/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
+import EventlyLogo from "../../components/EventlyLogo";
+import heroConcertImg from "../../assets/hero-concert.jpg";
+import catTheatreImg from "../../assets/cat-theatre.jpg";
+import catConferencesImg from "../../assets/cat-conferences.jpg";
+import catSportsImg from "../../assets/cat-sports.jpg";
+import catComedyImg from "../../assets/cat-comedy.jpg";
+import catWorkshopsImg from "../../assets/cat-workshops.jpg";
+import "./Register.css";
+
+const CATEGORY_TILES = [
+  { label: "Theatre", icon: Theater, image: catTheatreImg },
+  { label: "Conferences", icon: Users, image: catConferencesImg },
+  { label: "Sports", icon: Trophy, image: catSportsImg },
+  { label: "Comedy", icon: Mic, image: catComedyImg },
+  { label: "Music & Concerts", icon: Music, image: heroConcertImg },
+  { label: "Workshops", icon: Laptop, image: catWorkshopsImg },
+];
 
 function Register() {
+  usePageTitle("Create Account | Evently");
   const { register } = useAuth();
   const navigate = useNavigate();
 
@@ -12,18 +49,21 @@ function Register() {
     password: "",
   });
 
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (event) => {
-    setForm({
-      ...form,
+    setForm((prev) => ({
+      ...prev,
       [event.target.name]: event.target.value,
-    });
+    }));
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
+
     setError("");
     setSubmitting(true);
 
@@ -40,106 +80,172 @@ function Register() {
   };
 
   return (
-    <main style={styles.container}>
-      <form onSubmit={handleSubmit} style={styles.card}>
-        <h1 style={styles.heading}>Create Account</h1>
-        <p style={styles.subtitle}>Join us and discover amazing events.</p>
+    <main className="rg-page">
+      {/* Left Panel — Multi-Category Evently Branding */}
+      <section className="rg-brand-panel" aria-label="Evently branding">
+        <div className="rg-brand-top">
+          <Link to="/" style={{ textDecoration: "none" }}>
+            <EventlyLogo theme="dark" size={34} />
+          </Link>
+        </div>
 
-        {error && <p style={styles.error}>{error}</p>}
+        <div className="rg-brand-body">
+          <div>
+            <div className="rg-brand-rule" />
+            <h2 className="rg-brand-title">
+              Every experience starts with a plan.
+            </h2>
+            <p className="rg-brand-sub">
+              Discover events you&apos;ll love, from live entertainment and
+              sports to workshops, conferences, theatre and everything in
+              between.
+            </p>
+          </div>
 
-        <label style={styles.label} htmlFor="name">Full Name</label>
-        <input
-          id="name"
-          name="name"
-          type="text"
-          placeholder="Your full name"
-          value={form.name}
-          onChange={handleChange}
-          required
-          style={styles.input}
-        />
+          <div className="rg-collage" aria-hidden="true">
+            {CATEGORY_TILES.map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <div key={tile.label} className="rg-tile">
+                  <img
+                    src={tile.image}
+                    alt=""
+                    aria-hidden="true"
+                    className="rg-tile-img"
+                  />
+                  <div className="rg-tile-overlay" />
+                  <span className="rg-tile-pill">
+                    <Icon size={13} />
+                    {tile.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
-        <label style={styles.label} htmlFor="email">Email Address</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          placeholder="you@example.com"
-          value={form.email}
-          onChange={handleChange}
-          required
-          style={styles.input}
-        />
+        <div className="rg-brand-pillars" aria-hidden="true">
+          <div className="rg-pillar">
+            <span className="rg-pillar-icon">
+              <Ticket size={18} />
+            </span>
+            <span>Discover Events</span>
+          </div>
+          <div className="rg-pillar">
+            <span className="rg-pillar-icon">
+              <Calendar size={18} />
+            </span>
+            <span>Book Tickets</span>
+          </div>
+          <div className="rg-pillar">
+            <span className="rg-pillar-icon">
+              <Star size={18} />
+            </span>
+            <span>Manage Bookings</span>
+          </div>
+        </div>
+      </section>
 
-        <label style={styles.label} htmlFor="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          placeholder="Create a password"
-          value={form.password}
-          onChange={handleChange}
-          required
-          style={styles.input}
-        />
+      {/* Right Panel — Registration Form */}
+      <section className="rg-form-panel">
+        <form onSubmit={handleSubmit} className="rg-card">
+          <div className="rg-card-logo">
+            <Link to="/">
+              <EventlyLogo theme="light" size={34} />
+            </Link>
+          </div>
 
-        <button type="submit" disabled={submitting} style={styles.button}>
-          {submitting ? "Creating account..." : "Create Account"}
-        </button>
+          <h1 className="rg-card-heading">Create Account</h1>
+          <p className="rg-card-sub">Join Evently and start booking events.</p>
 
-        <p style={styles.footer}>
-          Already registered? <Link to="/login">Sign in</Link>
-        </p>
+          {error && (
+            <p className="rg-error" role="alert">
+              {error}
+            </p>
+          )}
 
-        <Link to="/" style={styles.homeLink}>Back to home</Link>
-      </form>
+          <div className="rg-field">
+            <label className="rg-label" htmlFor="name">
+              Full Name
+            </label>
+            <div className="rg-input-wrap">
+              <User size={16} className="rg-input-icon" aria-hidden="true" />
+              <input
+                id="name"
+                name="name"
+                type="text"
+                placeholder="Enter your full name"
+                value={form.name}
+                onChange={handleChange}
+                required
+                className="rg-input"
+              />
+            </div>
+          </div>
+
+          <div className="rg-field">
+            <label className="rg-label" htmlFor="email">
+              Email Address
+            </label>
+            <div className="rg-input-wrap">
+              <Mail size={16} className="rg-input-icon" aria-hidden="true" />
+              <input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="you@example.com"
+                value={form.email}
+                onChange={handleChange}
+                required
+                className="rg-input"
+              />
+            </div>
+          </div>
+
+          <div className="rg-field">
+            <label className="rg-label" htmlFor="password">
+              Password
+            </label>
+            <div className="rg-input-wrap">
+              <Lock size={16} className="rg-input-icon" aria-hidden="true" />
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Create a password"
+                value={form.password}
+                onChange={handleChange}
+                required
+                className="rg-input has-toggle"
+              />
+              <button
+                type="button"
+                className="rg-toggle-btn"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((prev) => !prev)}
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" disabled={submitting} className="rg-submit-btn">
+            <UserPlus size={17} aria-hidden="true" />
+            {submitting ? "Creating account..." : "Create Account"}
+          </button>
+
+          <p className="rg-footer-text">
+            Already have an account? <Link to="/login">Sign In</Link>
+          </p>
+
+          <Link to="/" className="rg-home-link">
+            <ArrowLeft size={15} aria-hidden="true" />
+            Back to home
+          </Link>
+        </form>
+      </section>
     </main>
   );
 }
-
-const styles = {
-  container: {
-    minHeight: "100vh",
-    display: "grid",
-    placeItems: "center",
-    padding: "24px",
-    background: "#111827",
-  },
-  card: {
-    width: "100%",
-    maxWidth: "420px",
-    padding: "36px",
-    borderRadius: "16px",
-    background: "#1f2937",
-    color: "#f9fafb",
-    boxSizing: "border-box",
-  },
-  heading: { margin: "0 0 8px", fontSize: "30px" },
-  subtitle: { color: "#9ca3af", marginBottom: "28px" },
-  label: { display: "block", marginBottom: "8px", marginTop: "18px" },
-  input: {
-    width: "100%",
-    padding: "13px",
-    borderRadius: "8px",
-    border: "1px solid #4b5563",
-    background: "#111827",
-    color: "#fff",
-    boxSizing: "border-box",
-  },
-  button: {
-    width: "100%",
-    marginTop: "26px",
-    padding: "14px",
-    border: "none",
-    borderRadius: "8px",
-    background: "#7c3aed",
-    color: "#fff",
-    fontWeight: "bold",
-    cursor: "pointer",
-  },
-  error: { color: "#fca5a5", background: "#450a0a", padding: "10px", borderRadius: "8px" },
-  footer: { textAlign: "center", marginTop: "24px", color: "#d1d5db" },
-  homeLink: { display: "block", textAlign: "center", marginTop: "16px", color: "#c4b5fd" },
-};
 
 export default Register;

@@ -1,35 +1,70 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  AlertCircle,
+  Calendar,
+  CheckCircle2,
+  CreditCard,
+  List,
+  LogOut,
+  Menu,
+  Ticket,
+  User,
+  X,
+} from "lucide-react";
 import api from "../../services/api";
+import { useAuth } from "../../context/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
+import EventlyLogo from "../../components/EventlyLogo";
+import heroConcertImg from "../../assets/hero-concert.jpg";
+import catTheatreImg from "../../assets/cat-theatre.jpg";
+import catConferencesImg from "../../assets/cat-conferences.jpg";
+import catSportsImg from "../../assets/cat-sports.jpg";
+import catComedyImg from "../../assets/cat-comedy.jpg";
+import catWorkshopsImg from "../../assets/cat-workshops.jpg";
+import "./BookingConfirmation.css";
+
+function getCategoryImage(slug = "", title = "") {
+  const s = `${slug} ${title}`.toLowerCase();
+  if (s.includes("theatre") || s.includes("theater")) return catTheatreImg;
+  if (s.includes("conference") || s.includes("tech")) return catConferencesImg;
+  if (s.includes("sport") || s.includes("cricket") || s.includes("ipl")) {
+    return catSportsImg;
+  }
+  if (s.includes("comedy")) return catComedyImg;
+  if (s.includes("workshop") || s.includes("educational")) {
+    return catWorkshopsImg;
+  }
+  return heroConcertImg;
+}
 
 function BookingConfirmation() {
+  usePageTitle("Booking Confirmation | Evently");
   const { bookingId } = useParams();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
 
     async function fetchBooking() {
       try {
+        setLoading(true);
         const response = await api.get(`/bookings/${bookingId}`);
-        const result = response.data?.data?.booking;
-
-        if (!result) {
-          throw new Error("Booking details could not be found.");
-        }
-
         if (isMounted) {
-          setBooking(result);
+          setBooking(response.data?.data?.booking || null);
+          setError("");
         }
       } catch (err) {
         if (isMounted) {
           setError(
             err.response?.data?.message ||
-            err.message ||
-            "Unable to load booking details."
+              "Unable to load booking confirmation."
           );
         }
       } finally {
@@ -46,406 +81,315 @@ function BookingConfirmation() {
     };
   }, [bookingId]);
 
+  const handleLogout = async () => {
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } catch (err) {
+      console.error("Logout failed:", err);
+    }
+  };
+
   const formatPrice = (paise) =>
-    `?${(Number(paise || 0) / 100).toLocaleString("en-IN", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+    `₹${(Number(paise || 0) / 100).toLocaleString("en-IN")}`;
 
   const formatDate = (date) =>
     date
       ? new Date(date).toLocaleString("en-IN", {
-          dateStyle: "long",
-          timeStyle: "short",
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
         })
       : "Not available";
 
   if (loading) {
     return (
-      <main style={styles.page}>
-        <div style={styles.card}>Loading your booking confirmation...</div>
-      </main>
+      <div className="bc-page">
+        <main className="bc-state-page">
+          <div className="bc-state-card" role="status" aria-live="polite">
+            <p>Loading your booking confirmation...</p>
+          </div>
+        </main>
+      </div>
     );
   }
 
   if (error || !booking) {
     return (
-      <main style={styles.page}>
-        <div style={styles.card}>
-          <h1>Unable to load confirmation</h1>
-          <p style={styles.error}>{error || "Booking not found."}</p>
-          <Link to="/bookings" style={styles.link}>
-            Return to My Bookings
-          </Link>
-        </div>
-      </main>
+      <div className="bc-page">
+        <main className="bc-state-page">
+          <div className="bc-state-card" role="alert">
+            <h1 style={{ fontSize: "1.35rem", marginBottom: "8px" }}>
+              Unable to load confirmation
+            </h1>
+            <p style={{ color: "#b91c1c", marginBottom: "18px" }}>
+              {error || "Booking not found."}
+            </p>
+            <Link to="/bookings" className="bc-btn-primary">
+              Return to My Bookings
+            </Link>
+          </div>
+        </main>
+      </div>
     );
   }
 
-  const isConfirmed =
-    booking.status === "CONFIRMED" &&
-    booking.payments?.some((payment) => payment.status === "SUCCESS");
+  const latestPayment = booking.payments?.[0];
+  const hasSuccessPayment = Boolean(
+    booking.payments?.some((payment) => payment.status === "SUCCESS")
+  );
+  const isConfirmed = booking.status === "CONFIRMED" && hasSuccessPayment;
+  const statusLower = (booking.status || "").toLowerCase();
 
   return (
-    <main style={styles.page}>
-      <div className="confirmation-card" style={styles.card}>
-        <div style={styles.hero}>
-          <div style={isConfirmed ? styles.successIcon : styles.pendingIcon}>
-            {isConfirmed ? "?" : "!"}
+    <div className="bc-page">
+      <header className="bc-nav-wrap">
+        <div className="bc-container bc-nav">
+          <div className="bc-nav-left">
+            <Link to="/" style={{ textDecoration: "none" }}>
+              <EventlyLogo theme="dark" size={30} />
+            </Link>
+            <nav className="bc-nav-links" aria-label="Confirmation navigation">
+              <Link to="/" className="bc-nav-link">
+                Discover Events
+              </Link>
+              <Link to="/bookings" className="bc-nav-link">
+                My Bookings
+              </Link>
+            </nav>
           </div>
 
-          <h1>
-            {isConfirmed
-              ? "Booking Confirmed!"
-              : "Booking Status"}
-          </h1>
-
-          <p style={styles.subtitle}>
-            {isConfirmed
-              ? "Your payment was successful. Your event tickets are reserved."
-              : `Your current booking status is ${booking.status}.`}
-          </p>
-        </div>
-
-        <div style={styles.referenceBox}>
-          <p style={styles.label}>BOOKING REFERENCE</p>
-          <h2>{booking.bookingReference}</h2>
-          <span style={isConfirmed ? styles.confirmedBadge : styles.pendingBadge}>
-            {booking.status}
-          </span>
-        </div>
-
-        <section style={styles.section}>
-          <h3>Event and Ticket Details</h3>
-
-          {booking.items?.map((item) => {
-            const event = item.ticketType?.event;
-            const venue = event?.venue;
-
-            return (
-              <div key={item.id} style={styles.ticket}>
-                <h4>{event?.title || "Event details unavailable"}</h4>
-
-                <p style={styles.detail}>
-                  <strong>Ticket:</strong>{" "}
-                  {item.ticketType?.name || "Unavailable"}
-                </p>
-
-                <p style={styles.detail}>
-                  <strong>Quantity:</strong> {item.quantity}
-                </p>
-
-                <p style={styles.detail}>
-                  <strong>Unit price:</strong>{" "}
-                  {formatPrice(item.unitPricePaise)}
-                </p>
-
-                <p style={styles.detail}>
-                  <strong>Subtotal:</strong>{" "}
-                  {formatPrice(item.subtotalPaise)}
-                </p>
-
-                <p style={styles.detail}>
-                  <strong>Event starts:</strong>{" "}
-                  {formatDate(event?.startAt)}
-                </p>
-
-                <p style={styles.detail}>
-                  <strong>Event ends:</strong>{" "}
-                  {formatDate(event?.endAt)}
-                </p>
-
-                {venue && (
-                  <div style={styles.venue}>
-                    <strong>{venue.name}</strong>
-                    <p>{venue.address}</p>
-                    <p>{venue.city}</p>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </section>
-
-        <section style={styles.section}>
-          <h3>Payment Summary</h3>
-
-          <div style={styles.row}>
-            <span>Booking amount</span>
-            <strong>{formatPrice(booking.totalAmountPaise)}</strong>
+          <div className="bc-nav-actions">
+            <span className="bc-user-pill">
+              <User size={14} aria-hidden="true" />
+              {user?.name || "Customer"}
+            </span>
+            <Link to="/dashboard" className="bc-btn-ghost">
+              Dashboard
+            </Link>
+            <button type="button" className="bc-btn-ghost" onClick={handleLogout}>
+              <LogOut size={14} aria-hidden="true" />
+              Logout
+            </button>
           </div>
 
-          <div style={styles.row}>
-            <span>Currency</span>
-            <strong>{booking.currency}</strong>
-          </div>
-
-          <div style={styles.row}>
-            <span>Payment status</span>
-            <strong style={isConfirmed ? styles.green : styles.yellow}>
-              {booking.payments?.map((payment) => payment.status).join(", ") || "Not available"}
-            </strong>
-          </div>
-
-          {booking.payments?.filter((payment) => payment.status === "SUCCESS").map((payment) => (
-            <div key={payment.id} style={styles.paymentDetails}>
-              <div style={styles.row}>
-                <span>Amount paid</span>
-                <strong>{formatPrice(payment.amountPaise)}</strong>
-              </div>
-
-              <div style={styles.row}>
-                <span>Payment gateway</span>
-                <strong>{payment.gateway || "Unavailable"}</strong>
-              </div>
-
-              <div style={styles.row}>
-                <span>Payment date</span>
-                <strong>{formatDate(payment.paidAt)}</strong>
-              </div>
-            </div>
-          ))}
-
-          <div style={styles.total}>
-            <span>Total booking amount</span>
-            <strong>{formatPrice(booking.totalAmountPaise)}</strong>
-          </div>
-        </section>
-
-        <section style={styles.section}>
-          <h3>Booking Information</h3>
-
-          <div style={styles.row}>
-            <span>Booking created</span>
-            <strong>{formatDate(booking.createdAt)}</strong>
-          </div>
-
-          <div style={styles.row}>
-            <span>Booking reference</span>
-            <strong>{booking.bookingReference}</strong>
-          </div>
-        </section>
-
-        <div className="no-print" style={styles.actions}>
           <button
-            style={styles.printButton}
-            onClick={() => window.print()}
+            type="button"
+            className="bc-mobile-toggle"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
           >
-            Print / Save as PDF
+            {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
+        </div>
 
-          <Link to="/bookings" style={styles.secondaryButton}>
-            My Bookings
-          </Link>
-
-          <Link to="/" style={styles.secondaryButton}>
+        <div className={`bc-mobile-menu ${mobileMenuOpen ? "is-open" : ""}`}>
+          <Link to="/" className="bc-nav-link">
             Discover Events
           </Link>
+          <Link to="/bookings" className="bc-nav-link">
+            My Bookings
+          </Link>
+          <Link to="/dashboard" className="bc-nav-link">
+            Dashboard
+          </Link>
+          <button type="button" className="bc-btn-ghost" onClick={handleLogout}>
+            Logout
+          </button>
         </div>
+      </header>
 
-        <p style={styles.footer}>
-          Please keep your booking reference for future communication.
-        </p>
-      </div>
+      <main className="bc-main">
+        <div className="bc-container">
+          <div className="bc-shell">
+            {/* Hero Banner */}
+            <section className="bc-hero">
+              <div className="bc-hero-left">
+                <div
+                  className={`bc-status-circle ${
+                    isConfirmed ? "is-confirmed" : "is-pending"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {isConfirmed ? (
+                    <CheckCircle2 size={26} />
+                  ) : (
+                    <AlertCircle size={26} />
+                  )}
+                </div>
+                <div>
+                  <h1>
+                    {isConfirmed ? "Booking Confirmed!" : "Booking Status"}
+                  </h1>
+                  <p>
+                    {isConfirmed
+                      ? "Your booking has been successfully confirmed and your tickets are ready."
+                      : `Your current booking status is ${booking.status}.`}
+                  </p>
+                </div>
+              </div>
+              <Ticket size={54} opacity={0.8} aria-hidden="true" />
+            </section>
 
-      <style>{`
-        @media print {
-          body {
-            background: white !important;
-            color: black !important;
-          }
+            {/* Reference Strip */}
+            <section className="bc-ref-strip" aria-label="Booking reference">
+              <div className="bc-ref-item">
+                <span className="bc-ref-icon" aria-hidden="true">
+                  <Ticket size={18} />
+                </span>
+                <div>
+                  <div className="bc-ref-label">Booking Reference</div>
+                  <div className="bc-ref-value">{booking.bookingReference}</div>
+                </div>
+              </div>
 
-          .confirmation-card {
-            background: white !important;
-            color: black !important;
-            border: none !important;
-            box-shadow: none !important;
-            max-width: 100% !important;
-          }
+              <div>
+                <div className="bc-ref-label" style={{ marginBottom: "4px" }}>
+                  Status
+                </div>
+                <span className={`bc-badge is-${statusLower}`}>
+                  {booking.status}
+                </span>
+              </div>
 
-          .no-print {
-            display: none !important;
-          }
+              <div className="bc-ref-item">
+                <span className="bc-ref-icon" aria-hidden="true">
+                  <Calendar size={18} />
+                </span>
+                <div>
+                  <div className="bc-ref-label">Confirmed On</div>
+                  <div className="bc-ref-value">
+                    {booking.confirmedAt
+                      ? formatDate(booking.confirmedAt)
+                      : "Not yet confirmed"}
+                  </div>
+                </div>
+              </div>
+            </section>
 
-          * {
-            print-color-adjust: exact;
-            -webkit-print-color-adjust: exact;
-          }
-        }
-      `}</style>
-    </main>
+            {/* 2-Column Details + Payment Summary */}
+            <div className="bc-grid">
+              <section className="bc-card">
+                <div className="bc-card-head">
+                  <Ticket size={18} color="#6D4AFF" aria-hidden="true" />
+                  <h2>Event and Ticket Details</h2>
+                </div>
+
+                {booking.items?.length ? (
+                  booking.items.map((item) => {
+                    const ev = item.ticketType?.event;
+                    const venue = ev?.venue;
+                    return (
+                      <div key={item.id} className="bc-item-block">
+                        <div className="bc-event-top">
+                          <img
+                            src={getCategoryImage(ev?.category?.slug, ev?.title)}
+                            alt={ev?.title || "Event"}
+                            className="bc-event-img"
+                          />
+                          <div>
+                            <div className="bc-event-title">
+                              {ev?.title || "Event details unavailable"}
+                            </div>
+                            <div className="bc-event-meta">
+                              <span>{formatDate(ev?.startAt)}</span>
+                              <span>
+                                {venue?.name || "Venue TBA"}
+                                {venue?.address ? ` • ${venue.address}` : ""}
+                                {venue?.city ? `, ${venue.city}` : ""}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <table className="bc-table">
+                          <thead>
+                            <tr>
+                              <th>Ticket Type</th>
+                              <th>Quantity</th>
+                              <th>Unit Price</th>
+                              <th>Subtotal</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <td>{item.ticketType?.name || "Unavailable"}</td>
+                              <td>{item.quantity}</td>
+                              <td>{formatPrice(item.unitPricePaise)}</td>
+                              <td>{formatPrice(item.subtotalPaise)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p style={{ color: "#777487", margin: 0 }}>
+                    No ticket items recorded for this booking.
+                  </p>
+                )}
+              </section>
+
+              <section className="bc-card">
+                <div className="bc-card-head">
+                  <CreditCard size={18} color="#6D4AFF" aria-hidden="true" />
+                  <h2>Payment Summary</h2>
+                </div>
+
+                <div className="bc-pay-row">
+                  <span>Total Amount</span>
+                  <strong className="bc-total-amount">
+                    {formatPrice(booking.totalAmountPaise)}
+                  </strong>
+                </div>
+
+                <div className="bc-pay-row">
+                  <span>Currency</span>
+                  <strong>{booking.currency || "INR"}</strong>
+                </div>
+
+                <div className="bc-pay-row">
+                  <span>Payment Status</span>
+                  <span
+                    className={`bc-badge ${
+                      hasSuccessPayment ? "is-confirmed" : "is-pending"
+                    }`}
+                  >
+                    {hasSuccessPayment
+                      ? "SUCCESS"
+                      : latestPayment?.status || "PENDING"}
+                  </span>
+                </div>
+
+                {latestPayment?.gateway && (
+                  <div className="bc-pay-row">
+                    <span>Gateway</span>
+                    <strong>{latestPayment.gateway}</strong>
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Bottom Actions */}
+            <div className="bc-footer-bar">
+              <Link to="/bookings" className="bc-btn-outline">
+                <List size={16} aria-hidden="true" />
+                My Bookings
+              </Link>
+              <Link to="/" className="bc-btn-primary">
+                <Calendar size={16} aria-hidden="true" />
+                Discover Events
+              </Link>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
   );
 }
-
-const styles = {
-  page: {
-    minHeight: "100vh",
-    background: "#0b1020",
-    color: "#f8fafc",
-    padding: "35px 18px",
-    fontFamily: "Arial, sans-serif",
-  },
-  card: {
-    maxWidth: "760px",
-    margin: "0 auto",
-    padding: "30px",
-    background: "#151c2e",
-    border: "1px solid #374151",
-    borderRadius: "16px",
-    boxShadow: "0 15px 45px rgba(0,0,0,0.25)",
-  },
-  hero: {
-    textAlign: "center",
-    padding: "15px 0 25px",
-  },
-  successIcon: {
-    width: "65px",
-    height: "65px",
-    margin: "0 auto 15px",
-    borderRadius: "50%",
-    background: "#14532d",
-    color: "#86efac",
-    fontSize: "38px",
-    lineHeight: "65px",
-    fontWeight: "bold",
-  },
-  pendingIcon: {
-    width: "65px",
-    height: "65px",
-    margin: "0 auto 15px",
-    borderRadius: "50%",
-    background: "#78350f",
-    color: "#fde68a",
-    fontSize: "38px",
-    lineHeight: "65px",
-    fontWeight: "bold",
-  },
-  subtitle: {
-    color: "#94a3b8",
-    lineHeight: 1.6,
-  },
-  referenceBox: {
-    textAlign: "center",
-    padding: "22px",
-    background: "#202b43",
-    borderRadius: "12px",
-    marginBottom: "25px",
-  },
-  label: {
-    color: "#94a3b8",
-    fontSize: "12px",
-    letterSpacing: "1.5px",
-  },
-  confirmedBadge: {
-    display: "inline-block",
-    marginTop: "8px",
-    padding: "6px 13px",
-    background: "#14532d",
-    color: "#86efac",
-    borderRadius: "20px",
-    fontSize: "12px",
-  },
-  pendingBadge: {
-    display: "inline-block",
-    marginTop: "8px",
-    padding: "6px 13px",
-    background: "#78350f",
-    color: "#fde68a",
-    borderRadius: "20px",
-    fontSize: "12px",
-  },
-  section: {
-    marginTop: "25px",
-    paddingBottom: "20px",
-    borderBottom: "1px solid #374151",
-  },
-  ticket: {
-    padding: "16px",
-    marginTop: "15px",
-    background: "#202b43",
-    borderRadius: "10px",
-  },
-  detail: {
-    color: "#cbd5e1",
-    fontSize: "14px",
-    lineHeight: 1.7,
-  },
-  venue: {
-    marginTop: "12px",
-    padding: "12px",
-    background: "#151c2e",
-    borderRadius: "8px",
-    color: "#cbd5e1",
-    fontSize: "14px",
-  },
-  row: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: "15px",
-    padding: "11px 0",
-    color: "#cbd5e1",
-    fontSize: "14px",
-  },
-  paymentDetails: {
-    marginTop: "8px",
-    paddingTop: "8px",
-    borderTop: "1px solid #374151",
-  },
-  total: {
-    display: "flex",
-    justifyContent: "space-between",
-    gap: "15px",
-    marginTop: "15px",
-    paddingTop: "18px",
-    borderTop: "1px solid #64748b",
-    fontSize: "18px",
-    color: "#ffffff",
-  },
-  green: {
-    color: "#86efac",
-  },
-  yellow: {
-    color: "#fde68a",
-  },
-  actions: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "12px",
-    marginTop: "28px",
-  },
-  printButton: {
-    flex: "1 1 180px",
-    padding: "13px",
-    border: "none",
-    borderRadius: "8px",
-    background: "#7c3aed",
-    color: "white",
-    fontWeight: "bold",
-    cursor: "pointer",
-  },
-  secondaryButton: {
-    flex: "1 1 140px",
-    padding: "13px",
-    borderRadius: "8px",
-    background: "#29364f",
-    color: "white",
-    textAlign: "center",
-    textDecoration: "none",
-    fontSize: "14px",
-  },
-  link: {
-    color: "#c4b5fd",
-  },
-  error: {
-    color: "#fca5a5",
-  },
-  footer: {
-    marginTop: "25px",
-    textAlign: "center",
-    color: "#94a3b8",
-    fontSize: "12px",
-  },
-};
 
 export default BookingConfirmation;

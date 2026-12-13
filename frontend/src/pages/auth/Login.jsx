@@ -1,8 +1,44 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  Calendar,
+  Eye,
+  EyeOff,
+  Laptop,
+  Lock,
+  LogIn,
+  Mail,
+  Mic,
+  Music,
+  Star,
+  Theater,
+  Ticket,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { useAuth } from "../../context/useAuth";
+import { usePageTitle } from "../../hooks/usePageTitle";
+import EventlyLogo from "../../components/EventlyLogo";
+import heroConcertImg from "../../assets/hero-concert.jpg";
+import catTheatreImg from "../../assets/cat-theatre.jpg";
+import catConferencesImg from "../../assets/cat-conferences.jpg";
+import catSportsImg from "../../assets/cat-sports.jpg";
+import catComedyImg from "../../assets/cat-comedy.jpg";
+import catWorkshopsImg from "../../assets/cat-workshops.jpg";
+import "./Login.css";
+
+const CATEGORY_TILES = [
+  { label: "Theatre", icon: Theater, image: catTheatreImg },
+  { label: "Conferences", icon: Users, image: catConferencesImg },
+  { label: "Sports", icon: Trophy, image: catSportsImg },
+  { label: "Comedy", icon: Mic, image: catComedyImg },
+  { label: "Music & Concerts", icon: Music, image: heroConcertImg },
+  { label: "Workshops", icon: Laptop, image: catWorkshopsImg },
+];
 
 function Login() {
+  usePageTitle("Login | Evently");
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -11,18 +47,21 @@ function Login() {
     password: "",
   });
 
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const handleChange = (event) => {
-    setForm({
-      ...form,
-      [event.target.name]: event.target.value,
-    });
+  const handleChange = (e) => {
+    setForm((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+
     setError("");
     setSubmitting(true);
 
@@ -39,94 +78,152 @@ function Login() {
   };
 
   return (
-    <main style={styles.container}>
-      <form onSubmit={handleSubmit} style={styles.card}>
-        <h1 style={styles.heading}>Welcome Back</h1>
-        <p style={styles.subtitle}>Sign in to discover and book events.</p>
+    <main className="lg-page">
+      {/* Left Panel — Multi-Category Evently Branding */}
+      <section className="lg-brand-panel" aria-label="Evently branding">
+        <div className="lg-brand-top">
+          <Link to="/" style={{ textDecoration: "none" }}>
+            <EventlyLogo theme="dark" size={34} />
+          </Link>
+        </div>
 
-        {error && <p style={styles.error}>{error}</p>}
+        <div className="lg-brand-body">
+          <div className="lg-brand-copy">
+            <div className="lg-brand-rule" />
+            <h2 className="lg-brand-title">
+              Your next great experience is one sign-in away.
+            </h2>
+            <p className="lg-brand-sub">
+              Discover unforgettable events, explore new experiences, and keep
+              all your bookings in one place.
+            </p>
+          </div>
 
-        <label style={styles.label} htmlFor="email">Email Address</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          placeholder="you@example.com"
-          value={form.email}
-          onChange={handleChange}
-          required
-          style={styles.input}
-        />
+          <div className="lg-collage" aria-hidden="true">
+            {CATEGORY_TILES.map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <div key={tile.label} className="lg-tile">
+                  <img
+                    src={tile.image}
+                    alt=""
+                    aria-hidden="true"
+                    className="lg-tile-img"
+                  />
+                  <div className="lg-tile-overlay" />
+                  <span className="lg-tile-pill">
+                    <Icon size={13} />
+                    {tile.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
-        <label style={styles.label} htmlFor="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          placeholder="Enter your password"
-          value={form.password}
-          onChange={handleChange}
-          required
-          style={styles.input}
-        />
+        <div className="lg-brand-pillars" aria-hidden="true">
+          <div className="lg-pillar">
+            <span className="lg-pillar-icon">
+              <Ticket size={18} />
+            </span>
+            <span>Discover Events</span>
+          </div>
+          <div className="lg-pillar">
+            <span className="lg-pillar-icon">
+              <Calendar size={18} />
+            </span>
+            <span>Book Tickets</span>
+          </div>
+          <div className="lg-pillar">
+            <span className="lg-pillar-icon">
+              <Star size={18} />
+            </span>
+            <span>Manage Bookings</span>
+          </div>
+        </div>
+      </section>
 
-        <button type="submit" disabled={submitting} style={styles.button}>
-          {submitting ? "Signing in..." : "Sign In"}
-        </button>
+      {/* Right Panel — Login Form */}
+      <section className="lg-form-panel">
+        <form onSubmit={handleSubmit} className="lg-card">
+          <div className="lg-card-logo">
+            <Link to="/">
+              <EventlyLogo theme="light" size={34} />
+            </Link>
+          </div>
 
-        <p style={styles.footer}>
-          Don't have an account? <Link to="/register">Create one</Link>
-        </p>
+          <h1 className="lg-card-heading">Welcome back!</h1>
+          <p className="lg-card-sub">Sign in to discover and book events.</p>
 
-        <Link to="/" style={styles.homeLink}>Back to home</Link>
-      </form>
+          {error && (
+            <p className="lg-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="lg-field">
+            <label className="lg-label" htmlFor="email">
+              Email Address
+            </label>
+            <div className="lg-input-wrap">
+              <Mail size={16} className="lg-input-icon" aria-hidden="true" />
+              <input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="you@example.com"
+                value={form.email}
+                onChange={handleChange}
+                required
+                className="lg-input"
+              />
+            </div>
+          </div>
+
+          <div className="lg-field">
+            <label className="lg-label" htmlFor="password">
+              Password
+            </label>
+            <div className="lg-input-wrap">
+              <Lock size={16} className="lg-input-icon" aria-hidden="true" />
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Enter your password"
+                value={form.password}
+                onChange={handleChange}
+                required
+                className="lg-input has-toggle"
+              />
+              <button
+                type="button"
+                className="lg-toggle-btn"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((prev) => !prev)}
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" disabled={submitting} className="lg-submit-btn">
+            <LogIn size={17} aria-hidden="true" />
+            {submitting ? "Signing in..." : "Sign In"}
+          </button>
+
+          <p className="lg-footer-text">
+            Don&apos;t have an account? <Link to="/register">Create one</Link>
+          </p>
+
+          <Link to="/" className="lg-home-link">
+            <ArrowLeft size={15} aria-hidden="true" />
+            Back to home
+          </Link>
+        </form>
+      </section>
     </main>
   );
 }
-
-const styles = {
-  container: {
-    minHeight: "100vh",
-    display: "grid",
-    placeItems: "center",
-    padding: "24px",
-    background: "#111827",
-  },
-  card: {
-    width: "100%",
-    maxWidth: "420px",
-    padding: "36px",
-    borderRadius: "16px",
-    background: "#1f2937",
-    color: "#f9fafb",
-    boxSizing: "border-box",
-  },
-  heading: { margin: "0 0 8px", fontSize: "30px" },
-  subtitle: { color: "#9ca3af", marginBottom: "28px" },
-  label: { display: "block", marginBottom: "8px", marginTop: "18px" },
-  input: {
-    width: "100%",
-    padding: "13px",
-    borderRadius: "8px",
-    border: "1px solid #4b5563",
-    background: "#111827",
-    color: "#fff",
-    boxSizing: "border-box",
-  },
-  button: {
-    width: "100%",
-    marginTop: "26px",
-    padding: "14px",
-    border: "none",
-    borderRadius: "8px",
-    background: "#7c3aed",
-    color: "#fff",
-    fontWeight: "bold",
-    cursor: "pointer",
-  },
-  error: { color: "#fca5a5", background: "#450a0a", padding: "10px", borderRadius: "8px" },
-  footer: { textAlign: "center", marginTop: "24px", color: "#d1d5db" },
-  homeLink: { display: "block", textAlign: "center", marginTop: "16px", color: "#c4b5fd" },
-};
 
 export default Login;

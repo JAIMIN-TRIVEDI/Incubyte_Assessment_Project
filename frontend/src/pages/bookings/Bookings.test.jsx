@@ -2,6 +2,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const mockLogout = vi.fn();
+
+vi.mock("../../context/useAuth", () => ({
+  useAuth: () => ({
+    user: { id: "u1", name: "Alice", email: "alice@example.com", role: "CUSTOMER" },
+    logout: mockLogout,
+  }),
+}));
+
 vi.mock("../../services/api", () => ({
   default: {
     get: vi.fn(),
@@ -32,9 +41,7 @@ describe("Bookings Page", () => {
     expect(await screen.findByText("No bookings yet")).toBeInTheDocument();
   });
 
-  it("cancels a PENDING booking after confirmation and refreshes bookings", async () => {
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
-
+  it("cancels a PENDING booking after modal confirmation and refreshes bookings", async () => {
     api.get
       .mockResolvedValueOnce({
         data: {
@@ -85,20 +92,53 @@ describe("Bookings Page", () => {
     });
     fireEvent.click(cancelBtn);
 
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /yes, cancel/i }));
+
     await waitFor(() => {
-      expect(confirmSpy).toHaveBeenCalled();
       expect(api.delete).toHaveBeenCalledWith("/bookings/booking-1");
       expect(
         screen.getByText("Booking cancelled successfully.")
       ).toBeInTheDocument();
     });
+  });
 
-    confirmSpy.mockRestore();
+  it("closes modal on Keep Booking without calling delete API", async () => {
+    api.get.mockResolvedValue({
+      data: {
+        data: {
+          bookings: [
+            {
+              id: "booking-1",
+              bookingReference: "EVT-1001",
+              status: "PENDING",
+              totalAmountPaise: "150000",
+              currency: "INR",
+              createdAt: new Date().toISOString(),
+              items: [],
+            },
+          ],
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <Bookings />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /cancel booking/i })
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /keep booking/i }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.delete).not.toHaveBeenCalled();
   });
 
   it("cancels a CONFIRMED booking and shows refund-pending feedback", async () => {
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
-
     api.get
       .mockResolvedValueOnce({
         data: {
@@ -137,6 +177,7 @@ describe("Bookings Page", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: /cancel booking/i })
     );
+    fireEvent.click(screen.getByRole("button", { name: /yes, cancel/i }));
 
     await waitFor(() => {
       expect(api.delete).toHaveBeenCalledWith("/bookings/booking-2");
@@ -146,7 +187,5 @@ describe("Bookings Page", () => {
         )
       ).toBeInTheDocument();
     });
-
-    confirmSpy.mockRestore();
   });
 });
