@@ -10,7 +10,8 @@
     "test": "vitest run",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "db:check": "node scripts/test-db.js"
+    "db:check": "node scripts/test-db.js",
+    "vercel-build": "prisma generate"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
