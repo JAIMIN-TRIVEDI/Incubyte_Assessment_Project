@@ -1,0 +1,135 @@
+.aed-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.aed-kpi-card {
+  background: #ffffff;
+  border: 1px solid #ddd6ef;
+  border-top: 3px solid #6d3fe8;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 2px 10px rgba(33, 26, 66, 0.05);
+}
+
+.aed-kpi-card:nth-child(1) { border-top-color: #6d3fe8; }
+.aed-kpi-card:nth-child(2) { border-top-color: #168a4a; }
+.aed-kpi-card:nth-child(3) { border-top-color: #c77b08; }
+.aed-kpi-card:nth-child(4) { border-top-color: #2563eb; }
+.aed-kpi-card:nth-child(5) { border-top-color: #8b5cf6; }
+.aed-kpi-card:nth-child(6) { border-top-color: #168a4a; }
+
+.aed-kpi-label {
+  font-size: 0.75rem;
+  color: #625d75;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.aed-kpi-val {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #211b38;
+}
+
+.aed-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid #ded8ec;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.aed-tab {
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  color: #433d58;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  white-space: nowrap;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.aed-tab:hover {
+  color: #211b38;
+  background: rgba(109, 63, 232, 0.08);
+}
+
+.aed-tab:focus-visible {
+  outline: 2px solid #6d3fe8;
+  outline-offset: 2px;
+}
+
+.aed-tab.active {
+  color: #5127c7;
+  background: #ede8fc;
+  border-bottom-color: #6d3fe8;
+}
+
+.aed-panel {
+  background: #ffffff;
+  border: 1px solid #ddd6ef;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 2px 10px rgba(33, 26, 66, 0.05);
+}
+
+.aed-panel h2,
+.aed-panel h3 {
+  color: #211b38;
+}
+
+.aed-table-wrap {
+  overflow-x: auto;
+}
+
+.aed-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.aed-table th {
+  text-align: left;
+  padding: 10px 10px;
+  background: #f6f3fc;
+  border-bottom: 1px solid #ddd6ef;
+  color: #211b38;
+  font-weight: 700;
+}
+
+.aed-table td {
+  padding: 10px 10px;
+  border-bottom: 1px solid #efeaf9;
+  color: #211b38;
+}
+
+.aed-table tbody tr:hover {
+  background: #faf8fe;
+}
+
+.aed-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1100px) {
+  .aed-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .aed-kpi-grid,
+  .aed-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

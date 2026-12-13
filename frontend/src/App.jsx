@@ -11,6 +11,9 @@ import Bookings from "./pages/bookings/Bookings";
 import EventDetails from "./pages/events/EventDetails";
 import BookingConfirmation from "./pages/bookings/BookingConfirmation";
 import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminEvents from "./pages/admin/AdminEvents";
+import AdminActivityLog from "./pages/admin/AdminActivityLog";
+import AdminEventDetails from "./pages/admin/AdminEventDetails";
 
 function App() {
   return (
@@ -32,6 +35,9 @@ function App() {
           </Route>
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/events" element={<AdminEvents />} />
+            <Route path="/admin/events/:eventId" element={<AdminEventDetails />} />
+            <Route path="/admin/activity" element={<AdminActivityLog />} />
           </Route>
         </Routes>
       </AuthProvider>

@@ -1,0 +1,256 @@
+.al-shell {
+  display: flex;
+  min-height: 100vh;
+  background: #f1eff8;
+  color: #211b38;
+}
+
+.al-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #17132f 0%, #211a42 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 14px;
+  z-index: 40;
+  transition: transform 0.2s ease;
+}
+
+.al-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 78px;
+  padding: 8px 8px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.al-brand svg {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+}
+
+.al-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.al-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.88);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.al-nav-link:hover {
+  background: rgba(167, 139, 250, 0.18);
+  color: #ffffff;
+}
+
+.al-nav-link:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+.al-nav-link.active {
+  background: linear-gradient(135deg, #7048f5 0%, #5b2de1 100%);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(112, 72, 245, 0.4);
+}
+
+.al-sidebar-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.al-user-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+}
+
+.al-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.22);
+  color: #eee9ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.al-user-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.al-user-role {
+  font-size: 0.72rem;
+  color: #a78bfa;
+}
+
+.al-logout-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.al-logout-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.al-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.al-topbar {
+  background: linear-gradient(120deg, #ffffff 0%, #f4f0ff 60%, #e9e0ff 100%);
+  border-bottom: 1px solid #ded8ec;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.al-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.al-menu-btn {
+  display: none;
+  background: #f6f5fa;
+  border: 1px solid #eae8f0;
+  border-radius: 8px;
+  padding: 7px;
+  color: #201d32;
+  cursor: pointer;
+}
+
+.al-breadcrumb {
+  font-size: 0.76rem;
+  color: #777487;
+  margin-bottom: 2px;
+}
+
+.al-page-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #201d32;
+}
+
+.al-page-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: #777487;
+}
+
+.al-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.al-content {
+  padding: 20px 24px 36px;
+  max-width: 1360px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.al-backdrop {
+  display: none;
+}
+
+.al-close-btn {
+  display: none;
+  background: none;
+  border: none;
+  color: #ffffff;
+  cursor: pointer;
+  padding: 4px;
+}
+
+@media (max-width: 960px) {
+  .al-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    transform: translateX(-100%);
+  }
+
+  .al-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .al-menu-btn,
+  .al-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .al-backdrop.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 16, 39, 0.5);
+    z-index: 35;
+  }
+
+  .al-topbar {
+    padding: 12px 16px;
+  }
+
+  .al-content {
+    padding: 16px;
+  }
+}

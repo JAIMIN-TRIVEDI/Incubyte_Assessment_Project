@@ -1,192 +1,112 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import AdminDashboard from "./AdminDashboard";
+
+const { mockGet, mockLogout } = vi.hoisted(() => ({
+  mockGet: vi.fn(),
+  mockLogout: vi.fn(),
+}));
 
 vi.mock("../../services/api", () => ({
   default: {
-    get: vi.fn(),
-    post: vi.fn(),
-    patch: vi.fn(),
-    delete: vi.fn(),
+    get: mockGet,
   },
 }));
 
-import api from "../../services/api";
-import AdminDashboard from "./AdminDashboard";
+vi.mock("../../context/useAuth", () => ({
+  useAuth: () => ({
+    user: { id: "admin-1", name: "Admin User", role: "ADMIN" },
+    logout: mockLogout,
+  }),
+}));
 
-describe("AdminDashboard", () => {
+describe("AdminDashboard (Global Overview)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    api.get.mockImplementation((url) => {
-      if (url === "/events/admin/all") {
+  });
+
+  it("renders 8 KPIs, status distribution, and overview panels from API", async () => {
+    mockGet.mockImplementation((url) => {
+      if (url === "/admin/overview") {
         return Promise.resolve({
           data: {
             data: {
-              events: [{ id: "evt-1", title: "Draft Gala", status: "DRAFT" }],
+              kpis: {
+                totalEvents: 5,
+                publishedEvents: 3,
+                draftEvents: 1,
+                cancelledEvents: 1,
+                totalUsers: 24,
+                totalBookings: 12,
+                totalTicketsSold: 40,
+                totalRevenuePaise: "250000",
+              },
+              lowAvailabilityThreshold: 20,
+              upcomingEvents: [
+                { id: "e1", title: "Music Fest", startAt: "2027-01-15T10:00:00Z" },
+              ],
+              recentEvents: [
+                { id: "e2", title: "Draft Conf", status: "DRAFT" },
+              ],
+              lowAvailabilityEvents: [
+                { id: "e1", title: "Music Fest", remainingTickets: 8 },
+              ],
             },
           },
         });
       }
-      if (url === "/categories") {
+      if (url.startsWith("/admin/audit-logs")) {
         return Promise.resolve({
-          data: { data: { categories: [{ id: "cat-1", name: "Music" }] } },
+          data: {
+            data: {
+              logs: [
+                {
+                  id: "log-1",
+                  action: "EVENT_CREATED",
+                  entityType: "Event",
+                  createdAt: "2026-12-13T10:00:00Z",
+                  admin: { name: "Admin User" },
+                },
+              ],
+            },
+          },
         });
       }
-      if (url === "/venues") {
-        return Promise.resolve({
-          data: { data: { venues: [{ id: "ven-1", name: "Arena" }] } },
-        });
-      }
-      return Promise.resolve({ data: {} });
+      return Promise.resolve({ data: { data: {} } });
     });
-  });
-
-  it("renders events list and publishes a DRAFT event", async () => {
-    api.patch.mockResolvedValue({ data: { success: true } });
 
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/admin"]}>
         <AdminDashboard />
       </MemoryRouter>
     );
-
-    expect((await screen.findAllByText("Draft Gala")).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: /^publish$/i }));
 
     await waitFor(() => {
-      expect(api.patch).toHaveBeenCalledWith("/events/evt-1/publish");
-      expect(
-        screen.getByText("Event published successfully.")
-      ).toBeInTheDocument();
+      expect(screen.getAllByText("Registered Users").length).toBeGreaterThanOrEqual(1);
     });
+
+    expect(screen.getAllByText("24").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("40").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("₹2,500").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Music Fest").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("8 left")).toBeInTheDocument();
+    expect(screen.getByText("EVENT_CREATED")).toBeInTheDocument();
   });
 
-  it("creates a new event via POST /events", async () => {
-    api.post.mockResolvedValue({ data: { success: true } });
+  it("displays error state when overview API fails", async () => {
+    mockGet.mockRejectedValue({
+      response: { data: { message: "Overview unavailable." } },
+    });
 
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/admin"]}>
         <AdminDashboard />
       </MemoryRouter>
     );
-
-    await screen.findAllByText("Draft Gala");
-
-    fireEvent.change(screen.getByLabelText(/^title$/i), {
-      target: { value: "New Summit" },
-    });
-    fireEvent.change(screen.getByLabelText(/^description$/i), {
-      target: { value: "Tech event" },
-    });
-    fireEvent.change(screen.getByLabelText(/^category$/i), {
-      target: { value: "cat-1" },
-    });
-    fireEvent.change(screen.getByLabelText(/^venue$/i), {
-      target: { value: "ven-1" },
-    });
-    fireEvent.change(screen.getByLabelText(/start date\/time/i), {
-      target: { value: "2026-12-20T10:00" },
-    });
-    fireEvent.change(screen.getByLabelText(/end date\/time/i), {
-      target: { value: "2026-12-20T18:00" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /create event/i }));
 
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith(
-        "/events",
-        expect.objectContaining({
-          title: "New Summit",
-          categoryId: "cat-1",
-          venueId: "ven-1",
-        })
-      );
-      expect(
-        screen.getByText("Event created successfully.")
-      ).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("Overview unavailable.");
     });
-  });
-
-  it("opens edit form prepopulated, submits PATCH /events/:id, and refreshes", async () => {
-    api.patch.mockResolvedValue({ data: { success: true } });
-
-    render(
-      <MemoryRouter>
-        <AdminDashboard />
-      </MemoryRouter>
-    );
-
-    await screen.findAllByText("Draft Gala");
-    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
-
-    const titleInput = screen.getByLabelText(/edit title/i);
-    expect(titleInput).toHaveValue("Draft Gala");
-
-    fireEvent.change(titleInput, { target: { value: "Updated Gala" } });
-    fireEvent.change(screen.getByLabelText(/edit description/i), {
-      target: { value: "Updated description" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-    await waitFor(() => {
-      expect(api.patch).toHaveBeenCalledWith("/events/evt-1", {
-        title: "Updated Gala",
-        description: "Updated description",
-      });
-      expect(
-        screen.getByText("Event updated successfully.")
-      ).toBeInTheDocument();
-    });
-  });
-
-  it("displays error when updating event fails and allows cancelling edit without API call", async () => {
-    api.patch.mockRejectedValue({
-      response: { data: { message: "Update failed." } },
-    });
-
-    render(
-      <MemoryRouter>
-        <AdminDashboard />
-      </MemoryRouter>
-    );
-
-    await screen.findAllByText("Draft Gala");
-    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /cancel edit/i }));
-    expect(api.patch).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
-    fireEvent.change(screen.getByLabelText(/edit description/i), {
-      target: { value: "Desc" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-    expect(await screen.findByText("Update failed.")).toBeInTheDocument();
-  });
-
-  it("deletes an event after confirmation and handles cancel/error", async () => {
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
-    api.delete.mockResolvedValue({ data: { success: true } });
-
-    render(
-      <MemoryRouter>
-        <AdminDashboard />
-      </MemoryRouter>
-    );
-
-    await screen.findAllByText("Draft Gala");
-
-    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
-    expect(api.delete).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
-    await waitFor(() => {
-      expect(api.delete).toHaveBeenCalledWith("/events/evt-1");
-      expect(
-        screen.getByText("Event deleted successfully.")
-      ).toBeInTheDocument();
-    });
-
-    confirmSpy.mockRestore();
   });
 });
