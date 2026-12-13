@@ -1,3 +1,59 @@
+## Live Demo & Assessment Credentials
+
+**Live Application:** https://evently-sage-theta.vercel.app
+
+**GitHub Repository:** https://github.com/JAIMIN-TRIVEDI/Incubyte_Assessment_Project
+
+The application provides separate Admin and Customer experiences. Reviewers can use the following pre-created demo accounts to explore the platform.
+
+### 1. Admin Account
+
+| Field | Details |
+|---|---|
+| Role | ADMIN |
+| Email | `admin@1234` |
+| Password | `admin@12345678` |
+| Access | Admin Dashboard |
+
+The Admin dashboard provides access to:
+- Global dashboard and platform overview.
+- Event creation, editing, and management.
+- Event categories and venue management.
+- Ticket types and inventory management.
+- Booking and customer management.
+- Event-level details and reports.
+
+### 2. Customer Demo Accounts
+
+All five accounts have the CUSTOMER role and use the same demo password.
+
+| Name | Email | Password | Role |
+|---|---|---|---|
+| Aarav | `demo.aarav@evently.test` | `user@1234` | CUSTOMER |
+| Priya | `demo.priya@evently.test` | `user@1234` | CUSTOMER |
+| Vivaan | `demo.vivaan@evently.test` | `user@1234` | CUSTOMER |
+| Ananya | `demo.ananya@evently.test` | `user@1234` | CUSTOMER |
+| Rohan | `demo.rohan@evently.test` | `user@1234` | CUSTOMER |
+
+Customer accounts can be used to explore:
+- Browse and discover published events.
+- View event details and available ticket types.
+- Book tickets and view booking details.
+- Access booking history.
+- Manage eligible bookings and cancellations.
+- Complete payment flows using Razorpay Test Mode.
+
+### 3. Important Notes for Reviewers
+
+- These are pre-created demo accounts. No registration is required to access them.
+- Use the Admin account to explore administrative functionality.
+- Use any Customer account to explore the ticket booking experience.
+- Payments are configured in Razorpay Test Mode. Do not use real payment details.
+- These credentials are intended exclusively for assessment and demonstration purposes.
+- Please avoid changing account credentials or modifying shared demo data during evaluation.
+
+**Recommended starting point:** Open the live application, log in using the Admin account, and then log in using a Customer account to explore both sides of the application.
+
 # Incubyte Event Ticket Booking Platform
 
 Canonical project documentation for the Event Ticket Booking Platform (`backend/` + `frontend/`).
