@@ -16,6 +16,8 @@ vi.mock("../../src/config/database.js", () => ({
       delete: vi.fn(),
     },
     ticketType: {
+      findMany: vi.fn(),
+      update: vi.fn(),
       deleteMany: vi.fn(),
     },
     eventCategory: {
@@ -389,5 +391,56 @@ describe("Event Routes HTTP Integration (/api/events)", () => {
 
     expect(res.status).toBe(400);
     expect(prisma.event.findMany).not.toHaveBeenCalled();
+  });
+
+  it("supports GET /api/events/search and PUT /api/events/:id", async () => {
+    prisma.event.findMany.mockResolvedValue([
+      { id: eventId, title: "Rock Night", ticketTypes: [] },
+    ]);
+    prisma.event.count.mockResolvedValue(1);
+
+    const searchRes = await request("GET", "/api/events/search?search=Rock");
+    expect(searchRes.status).toBe(200);
+    expect(searchRes.data.data.events).toHaveLength(1);
+
+    prisma.event.findUnique.mockResolvedValue({
+      id: eventId,
+      title: "Old",
+      status: "DRAFT",
+      startAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      endAt: new Date(Date.now() + 52 * 60 * 60 * 1000),
+    });
+    prisma.event.update.mockResolvedValue({ id: eventId, title: "PUT Updated" });
+
+    const putRes = await request("PUT", `/api/events/${eventId}`, {
+      role: "ADMIN",
+      body: { title: "PUT Updated" },
+    });
+    expect(putRes.status).toBe(200);
+    expect(putRes.data.data.event.title).toBe("PUT Updated");
+  });
+
+  it("supports POST /api/events/:id/add-seats for ADMIN and rejects non-admin/invalid", async () => {
+    const forbidden = await request("POST", `/api/events/${eventId}/add-seats`, {
+      role: "CUSTOMER",
+      body: { seats: 50 },
+    });
+    expect(forbidden.status).toBe(403);
+
+    const invalid = await request("POST", `/api/events/${eventId}/add-seats`, {
+      role: "ADMIN",
+      body: { seats: 0 },
+    });
+    expect(invalid.status).toBe(400);
+
+    prisma.ticketType.findMany.mockResolvedValue([{ id: "tt-1", totalQuantity: 100 }]);
+    prisma.ticketType.update.mockResolvedValue({ id: "tt-1", totalQuantity: 150 });
+
+    const res = await request("POST", `/api/events/${eventId}/add-seats`, {
+      role: "ADMIN",
+      body: { seats: 50 },
+    });
+    expect(res.status).toBe(200);
+    expect(res.data.data.ticketType.totalQuantity).toBe(150);
   });
 });

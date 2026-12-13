@@ -9,6 +9,8 @@ import {
   updateEvent,
   cancelEvent,
   deleteEvent,
+  bookEventByTickets,
+  addSeatsToEvent,
 } from "../controllers/eventController.js";
 
 import authenticate from "../middlewares/authenticate.js";
@@ -18,6 +20,7 @@ const router = express.Router();
 
 // Public routes
 router.get("/", getEvents);
+router.get("/search", getEvents);
 router.get("/:eventId", getEventById);
 
 // Admin routes
@@ -44,6 +47,13 @@ router.patch(
   updateEvent
 );
 
+router.put(
+  "/:eventId",
+  authenticate,
+  authorize("ADMIN"),
+  updateEvent
+);
+
 router.patch(
   "/:eventId/cancel",
   authenticate,
@@ -56,6 +66,15 @@ router.delete(
   authenticate,
   authorize("ADMIN"),
   deleteEvent
+);
+
+router.post("/:eventId/book", authenticate, bookEventByTickets);
+
+router.post(
+  "/:eventId/add-seats",
+  authenticate,
+  authorize("ADMIN"),
+  addSeatsToEvent
 );
 
 export default router;

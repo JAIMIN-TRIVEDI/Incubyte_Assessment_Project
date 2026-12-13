@@ -8,6 +8,7 @@ const txMock = {
   },
   booking: {
     create: vi.fn(),
+    findMany: vi.fn(),
     findUnique: vi.fn(),
     updateMany: vi.fn(),
   },
@@ -28,7 +29,16 @@ vi.mock("../../src/config/database.js", () => ({
     user: {
       findUnique: vi.fn(),
     },
-    $transaction: vi.fn(async (callback) => callback(txMock)),
+    booking: {
+      findMany: vi.fn(),
+      count: vi.fn(),
+    },
+    ticketType: {
+      findMany: vi.fn(),
+    },
+    $transaction: vi.fn(async (arg) =>
+      Array.isArray(arg) ? Promise.all(arg) : arg(txMock)
+    ),
   },
 }));
 
@@ -77,7 +87,9 @@ describe("Booking Routes HTTP Integration (POST /api/bookings & DELETE /api/book
 
   beforeEach(() => {
     vi.resetAllMocks();
-    prisma.$transaction.mockImplementation(async (callback) => callback(txMock));
+    prisma.$transaction.mockImplementation(async (arg) =>
+      Array.isArray(arg) ? Promise.all(arg) : arg(txMock)
+    );
 
     verifyToken.mockReturnValue({ id: userId });
     prisma.user.findUnique.mockResolvedValue({
@@ -353,6 +365,61 @@ describe("Booking Routes HTTP Integration (POST /api/bookings & DELETE /api/book
       expect(res.data.success).toBe(true);
       expect(res.data.data.booking.status).toBe("CANCELLED");
       expect(txMock.ticketType.updateMany).toHaveBeenCalledTimes(1);
+    });
+
+    it("supports GET /api/bookings/me and POST /api/bookings/:id/cancel", async () => {
+      prisma.booking.findMany.mockResolvedValue([]);
+      prisma.booking.count.mockResolvedValue(0);
+      const meRes = await request("GET", "/api/bookings/me");
+      expect(meRes.status).toBe(200);
+
+      txMock.booking.findUnique.mockResolvedValue({
+        id: validBookingId,
+        userId,
+        bookingReference: "EVT-TEST-001",
+        status: "PENDING",
+        expiresAt: futureExpiry,
+        items: [],
+      });
+      txMock.booking.updateMany.mockResolvedValue({ count: 1 });
+      const cancelRes = await request("POST", `/api/bookings/${validBookingId}/cancel`);
+      expect(cancelRes.status).toBe(200);
+      expect(cancelRes.data.data.booking.status).toBe("CANCELLED");
+    });
+
+    it("supports POST /api/events/:id/book with { tickets }", async () => {
+      prisma.ticketType.findMany.mockResolvedValue([{ id: ticketTypeId1 }]);
+      txMock.ticketType.findUnique.mockResolvedValue({
+        id: ticketTypeId1,
+        name: "VIP",
+        pricePaise: 50000n,
+        totalQuantity: 100,
+        soldQuantity: 0,
+        reservedQuantity: 0,
+        isActive: true,
+        event: {
+          id: "event-1",
+          title: "Concert A",
+          status: "PUBLISHED",
+          startAt: futureDate,
+        },
+      });
+      txMock.ticketType.updateMany.mockResolvedValue({ count: 1 });
+      txMock.booking.create.mockResolvedValue({
+        id: validBookingId,
+        bookingReference: "EVT-TEST-001",
+        status: "PENDING",
+        totalAmountPaise: 100000n,
+        currency: "INR",
+        expiresAt: futureExpiry,
+        items: [],
+      });
+
+      const res = await request("POST", "/api/events/event-1/book", {
+        body: { tickets: 2 },
+      });
+      expect(res.status).toBe(201);
+      expect(res.data.data.booking.id).toBe(validBookingId);
     });
   });
 });

@@ -33,10 +33,14 @@ export async function cancelUserBooking(bookingId, userId) {
               ticketTypeId: true,
               quantity: true,
               status: true,
-              event: {
+              ticketType: {
                 select: {
-                  id: true,
-                  startAt: true,
+                  event: {
+                    select: {
+                      id: true,
+                      startAt: true,
+                    },
+                  },
                 },
               },
             },
@@ -74,7 +78,7 @@ export async function cancelUserBooking(bookingId, userId) {
         const paidPayment = await tx.payment.findFirst({
           where: {
             bookingId: booking.id,
-            status: { in: ["CAPTURED", "AUTHORIZED"] },
+            status: { in: ["SUCCESS"] },
           },
           select: { id: true, status: true },
         });
@@ -88,7 +92,10 @@ export async function cancelUserBooking(bookingId, userId) {
       }
 
       const hasStartedEvent = booking.items.some((item) => {
-        const eventStart = item.event?.startAt || item.event?.startDatetime;
+        const eventStart =
+          item.ticketType?.event?.startAt ||
+          item.event?.startAt ||
+          item.event?.startDatetime;
         return eventStart && eventStart <= now;
       });
 

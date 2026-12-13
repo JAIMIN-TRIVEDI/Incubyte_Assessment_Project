@@ -1,6 +1,8 @@
 
 import prisma from "../config/database.js";
 import AppError from "../utils/AppError.js";
+import { createBooking } from "./bookingController.js";
+import { recordAdminAuditLog } from "../services/auditLogService.js";
 
 function createSlug(text) {
     return text
@@ -150,6 +152,15 @@ export async function createEvent(req, res, next) {
                 category: true,
                 venue: true,
             },
+        });
+
+        await recordAdminAuditLog({
+            adminId: req.user?.id,
+            action: "EVENT_CREATED",
+            entityType: "Event",
+            entityId: event.id,
+            details: { title: event.title, venueId: event.venueId, startAt: event.startAt },
+            ipAddress: req.ip,
         });
 
         return res.status(201).json({
@@ -410,6 +421,15 @@ export async function publishEvent(req, res, next) {
                     },
                 },
             },
+        });
+
+        await recordAdminAuditLog({
+            adminId: req.user?.id,
+            action: "EVENT_PUBLISHED",
+            entityType: "Event",
+            entityId: updatedEvent?.id || req.params.eventId,
+            details: { title: updatedEvent?.title },
+            ipAddress: req.ip,
         });
 
         return res.status(200).json({
@@ -714,6 +734,19 @@ export async function updateEvent(req, res, next) {
             },
         });
 
+        await recordAdminAuditLog({
+            adminId: req.user?.id,
+            action: "EVENT_UPDATED",
+            entityType: "Event",
+            entityId: updatedEvent.id,
+            details: {
+                title: updatedEvent.title,
+                venueChanged: Boolean(req.body?.venueId),
+                scheduleChanged: Boolean(req.body?.startAt || req.body?.endAt),
+            },
+            ipAddress: req.ip,
+        });
+
         return res.status(200).json({
             success: true,
             message: "Event updated successfully.",
@@ -751,6 +784,15 @@ export async function cancelEvent(req, res, next) {
       data: {
         status: "CANCELLED",
       },
+    });
+
+    await recordAdminAuditLog({
+        adminId: req.user?.id,
+        action: "EVENT_CANCELLED",
+        entityType: "Event",
+        entityId: cancelledEvent.id,
+        details: { title: cancelledEvent.title },
+        ipAddress: req.ip,
     });
 
     return res.status(200).json({
@@ -810,9 +852,101 @@ export async function deleteEvent(req, res, next) {
             });
         });
 
+        await recordAdminAuditLog({
+            adminId: req.user?.id,
+            action: "EVENT_DELETED",
+            entityType: "Event",
+            entityId: eventId,
+            details: { deleted: true },
+            ipAddress: req.ip,
+        });
+
         return res.status(200).json({
             success: true,
             message: "Event deleted successfully.",
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+
+export async function bookEventByTickets(req, res, next) {
+    try {
+        const { eventId } = req.params;
+        const { tickets } = req.body || {};
+
+        if (!Number.isInteger(tickets) || tickets < 1) {
+            throw new AppError("tickets must be an integer of at least 1.", 400);
+        }
+
+        const ticketTypes = await prisma.ticketType.findMany({
+            where: { eventId, isActive: true },
+            select: { id: true },
+        });
+
+        if (ticketTypes.length === 0) {
+            throw new AppError("No active ticket types found for this event.", 404);
+        }
+
+        if (ticketTypes.length > 1) {
+            throw new AppError(
+                "Multiple ticket types exist for this event; specify ticketTypeId via POST /api/bookings.",
+                400
+            );
+        }
+
+        req.body = { items: [{ ticketTypeId: ticketTypes[0].id, quantity: tickets }] };
+        return createBooking(req, res, next);
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function addSeatsToEvent(req, res, next) {
+    try {
+        const { eventId } = req.params;
+        const { seats } = req.body || {};
+
+        if (!Number.isInteger(seats) || seats < 1) {
+            throw new AppError("seats must be an integer of at least 1.", 400);
+        }
+
+        const ticketTypes = await prisma.ticketType.findMany({
+            where: { eventId, isActive: true },
+            select: { id: true, totalQuantity: true },
+        });
+
+        if (ticketTypes.length === 0) {
+            throw new AppError("No active ticket types found for this event.", 404);
+        }
+
+        if (ticketTypes.length > 1) {
+            throw new AppError(
+                "Multiple ticket types exist; update a specific ticket type instead.",
+                400
+            );
+        }
+
+        const updated = await prisma.ticketType.update({
+            where: { id: ticketTypes[0].id },
+            data: { totalQuantity: { increment: seats } },
+            select: { id: true, name: true, totalQuantity: true, reservedQuantity: true, soldQuantity: true },
+        });
+
+        await recordAdminAuditLog({
+            adminId: req.user?.id,
+            action: "TICKET_CAPACITY_INCREASED",
+            entityType: "TicketType",
+            entityId: updated?.id || null,
+            details: { eventId, addedSeats: seats, totalQuantity: updated?.totalQuantity },
+            ipAddress: req.ip,
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Seats added successfully.",
+            data: { ticketType: updated },
         });
     } catch (error) {
         next(error);

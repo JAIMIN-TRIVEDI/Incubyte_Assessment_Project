@@ -1,5 +1,6 @@
 import prisma from "../config/database.js";
 import AppError from "../utils/AppError.js";
+import { recordAdminAuditLog } from "../services/auditLogService.js";
 
 export async function createTicketType(req, res, next) {
   try {
@@ -130,6 +131,20 @@ export async function createTicketType(req, res, next) {
         isActive: true,
         createdAt: true,
       },
+    });
+
+    await recordAdminAuditLog({
+      adminId: req.user?.id,
+      action: "EVENT_TICKET_TYPE_CREATED",
+      entityType: "TicketType",
+      entityId: ticketType.id,
+      details: {
+        eventId,
+        name: ticketType.name,
+        pricePaise: String(ticketType.pricePaise),
+        totalQuantity: ticketType.totalQuantity,
+      },
+      ipAddress: req.ip,
     });
 
     return res.status(201).json({

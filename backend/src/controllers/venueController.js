@@ -81,6 +81,23 @@ export async function createVenue(req, res, next) {
       throw new AppError("Postal code must be a string of at most 15 characters.", 400);
     }
 
+    const existingVenue = await prisma.venue.findFirst({
+      where: {
+        name: { equals: name.trim(), mode: "insensitive" },
+        city: { equals: city.trim(), mode: "insensitive" },
+        state: { equals: state.trim(), mode: "insensitive" },
+        country: { equals: country.trim(), mode: "insensitive" },
+      },
+    });
+
+    if (existingVenue) {
+      return res.status(200).json({
+        success: true,
+        message: "Venue already exists.",
+        data: { venue: existingVenue },
+      });
+    }
+
     const venue = await prisma.venue.create({
       data: {
         name: name.trim(),
