@@ -160,6 +160,10 @@ The platform enables **customers** to browse, search, and filter published event
 
 > Whenever a feature, bug fix, API, database migration, test suite, or frontend workflow changes, update this `README.md` in the same change set. Keep implementation status and test results synchronized with the actual codebase.
 
+### Deployment Status
+- **Backend (Vercel):** Deployed at `https://evently-backend-eta.vercel.app` (serverless Express + Prisma 7 + PostgreSQL).
+- **Frontend (Vercel):** Configured with same-origin `/api` proxy rewrite to `https://evently-backend-eta.vercel.app` in `frontend/vercel.json`.
+
 ---
 
 ## Application Screenshots
