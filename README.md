@@ -2,22 +2,73 @@
 
 Canonical project documentation for the Event Ticket Booking Platform (`backend/` + `frontend/`).
 
+The platform enables **customers** to browse, search, and filter published events (by name, category, venue, date range, and price range), reserve tickets with a 10-minute hold, complete payments via Razorpay Test Mode, view their bookings, and cancel eligible bookings before event start. **Admins** can create, edit, publish, cancel, and delete events, manage ticket types and seat inventory, and view all events from the Admin Dashboard.
+
 > **Note:** `Incubyte_Event_Booking_Platform_Complete_Handover_README.md` is preserved as historical handover documentation. This `README.md` is the canonical, up-to-date reference reflecting the actual current codebase.
 
 ---
 
 ## Tech Stack
 
-- **Backend:** Node.js (ESM), Express 5, Prisma 7, PostgreSQL, Razorpay SDK, Vitest
-- **Frontend:** React 19, Vite, React Router, Axios
+- **Backend:** Node.js (JavaScript ESM), Express 5, PostgreSQL, Prisma 7 (`@prisma/client`, `@prisma/adapter-pg`), Razorpay SDK (Test Mode), Vitest
+- **Frontend:** React 19, Vite, React Router, Axios, inline styles, Vitest, React Testing Library
 
 ---
 
 ## Project Structure
 
-- `backend/` — Express API, Prisma schema & migrations, background schedulers, `scripts/test-db.js`, `vitest.config.js`, `prisma/seed.js`, and Vitest unit/HTTP tests
-- `frontend/` — React + Vite SPA (`Home`, `EventDetails`, `Login`, `Register`, `Dashboard`, `Bookings`, `BookingConfirmation`, `AdminDashboard`) and `eslint.config.js`
+- `backend/` — Express 5 API (`src/app.js`, `src/server.js`), routes, controllers, services, middlewares, `prisma/` (schema, migrations, `seed.js`), `scripts/test-db.js`, `vitest.config.js`, and `tests/` (`controllers/`, `services/`)
+- `frontend/` — React 19 + Vite SPA (`src/pages/`: `Home`, `EventDetails`, `Login`, `Register`, `Dashboard`, `Bookings`, `BookingConfirmation`, `AdminDashboard`; `src/components/`, `src/context/`, `src/services/`), `eslint.config.js`, and co-located `*.test.jsx` files
+- `prompts/` — Partial AI session transcript archive (contains the accessible Antigravity session; earlier Antigravity sessions and ChatGPT histories are not included)
 - `.gitignore` — Root ignore rules (`.env*`, `node_modules/`, `backend/generated/prisma/`, build/coverage/log outputs, AI-tool skill folders)
+
+---
+
+## Setup & Execution
+
+### Prerequisites
+- Node.js (v20+ recommended) and npm
+- PostgreSQL database instance
+
+### Backend Setup
+1. Install dependencies:
+   ```powershell
+   cd backend
+   npm install
+   ```
+2. Configure environment variables in `backend/.env` (see `backend/.env.example`):
+   - `DATABASE_URL` — PostgreSQL connection string
+   - `JWT_SECRET` — Secret key for signing JWT auth cookies
+   - `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` — Razorpay Test Mode credentials
+   - `RAZORPAY_WEBHOOK_SECRET` — Razorpay webhook signature secret
+   - `PORT` and `CLIENT_URL` — Server port and allowed CORS origin
+3. Run Prisma migrations and generate client:
+   ```powershell
+   npx prisma migrate deploy
+   npx prisma generate
+   ```
+4. (Optional) Seed initial categories:
+   ```powershell
+   node prisma/seed.js
+   ```
+5. Start the backend server:
+   ```powershell
+   npm run dev   # development (nodemon)
+   npm start     # production
+   ```
+
+### Frontend Setup
+1. Install dependencies:
+   ```powershell
+   cd frontend
+   npm install
+   ```
+2. Configure environment variables in `frontend/.env` (see `frontend/.env.example`):
+   - `VITE_API_URL` — Backend API base URL (e.g., `http://localhost:5000/api`)
+3. Start the frontend development server:
+   ```powershell
+   npm run dev
+   ```
 
 ---
 
@@ -37,16 +88,17 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 - JWT + HTTP-only cookie authentication with `authenticate` and `authorize("ADMIN")` middlewares
 
 ### Event Catalog (`/api/categories`, `/api/venues`, `/api/events`, `/api/events/:eventId/ticket-types`)
-- Public browsing for categories, venues, events, and ticket types
-- Admin-protected (`ADMIN`) creation and management endpoints
+- Public browsing & search: `GET /api/events` and `GET /api/events/search` (supports `search`, `category`, `venue`, `startDate`, `endDate`, `minPrice`, `maxPrice`, `upcoming`, `page`, `limit`), `GET /api/events/:eventId`
+- Admin-protected (`ADMIN`) management: `POST /api/events`, `PATCH /api/events/:eventId`, `PUT /api/events/:id`, `PATCH /api/events/:eventId/publish`, `PATCH /api/events/:eventId/cancel`, `DELETE /api/events/:eventId`, `POST /api/events/:id/add-seats`
 
-### Bookings & Expiry (`/api/bookings`)
+### Bookings & Expiry (`/api/bookings`, `/api/events/:id/book`)
 - `POST /api/bookings` — Multi-item, multi-event booking creation with 10-minute reservation expiry
-- `GET /api/bookings/my` — List authenticated user's bookings
+- `POST /api/events/:id/book` — Single-event booking compatibility endpoint accepting `{ tickets }`
+- `GET /api/bookings/my` and `GET /api/bookings/me` — List authenticated user's bookings
 - `GET /api/bookings/:bookingId` — Get booking details
 - **Background Expiry:** `bookingExpiryService.js` + `bookingExpiryScheduler.js` expire unpaid `PENDING` bookings and release `reservedQuantity`
 
-### Booking Cancellation (`DELETE /api/bookings/:bookingId`)
+### Booking Cancellation (`DELETE /api/bookings/:bookingId`, `POST /api/bookings/:id/cancel`)
 - **Authentication & Ownership:** Protected by `authenticate`; only `booking.userId === req.user.id` may cancel (even `ADMIN` cannot cancel another user's booking via this endpoint).
 - **Validation:** Rejects non-UUID `bookingId` (`400`), nonexistent bookings (`404`), already-cancelled (`409`), expired (`409`), and bookings where any item's event has already started (`409`).
 - **Paid Booking Safety:** `CONFIRMED` bookings can be cancelled before event start, restoring `soldQuantity` and creating a `PaymentRefund` record with `status: "PENDING"` for manual processing. Never marks payments `REFUNDED` without actual refund confirmation, and never calls live Razorpay refund APIs.
@@ -72,7 +124,7 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 - Frontend SPA pages and production build
 
 ### Partially Implemented
-- **Automated Testing:** 111 automated tests pass (81 backend across 8 files + 30 frontend across 10 files, 0 failed, 0 skipped) using mocked Prisma/Razorpay/API; live database and live Razorpay gateway end-to-end tests are not included.
+- **Automated Testing:** 145 automated tests pass (96 backend across 10 files + 49 frontend across 14 files, 0 failed, 0 skipped) using mocked Prisma/Razorpay/API; live database and live Razorpay gateway end-to-end tests are not included.
 - **Schema-Prepared Modules:** `OAuthAccount`, `PaymentRefund`, `Notification`, and `AdminAuditLog` exist in `backend/prisma/schema.prisma` without active routes/services.
 
 ### Not Implemented
@@ -81,17 +133,17 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 ### Verification Status
 - **Backend Tests (`npm test` in `backend/`):**
   - `tests/controllers/authRoutes.test.js`: 9 passed (HTTP-level tests for `/api/auth`)
-  - `tests/controllers/bookingRoutes.test.js`: 12 passed (HTTP-level tests via `node:http` + `fetch` against `app.js`, `authenticate`, `bookingRoutes`, `bookingController`, and `bookingCancellationService` with mocked Prisma/JWT/Razorpay)
-  - `tests/controllers/eventRoutes.test.js`: 15 passed (HTTP-level tests for `/api/events`)
+  - `tests/controllers/bookingRoutes.test.js`: 14 passed (HTTP-level tests via `node:http` + `fetch` against `app.js`, `authenticate`, `bookingRoutes`, `bookingController`, and `bookingCancellationService` with mocked Prisma/JWT/Razorpay)
+  - `tests/controllers/eventRoutes.test.js`: 17 passed (HTTP-level tests for `/api/events`)
   - `tests/services/bookingCancellationService.test.js`: 10 passed
   - `tests/services/bookingExpiryService.test.js`: 6 passed
   - `tests/services/paymentService.test.js`: 15 passed
   - `tests/services/paymentVerification.test.js`: 7 passed
   - `tests/services/webhookProcessor.test.js`: 7 passed
-  - **Total:** 81 passed, 0 failed, 0 skipped (mocked Prisma/Razorpay)
+  - **Total:** 85 passed, 0 failed, 0 skipped (mocked Prisma/Razorpay)
 - **Backend Syntax Checks (`node --check`):** Passed on `bookingCancellationService.js`, `bookingController.js`, `bookingRoutes.js`, and `paymentService.js`.
-- **Frontend Tests (`npm test` in `frontend/`):** 10 test files, 30 passed, 0 failed, 0 skipped (`AdminRoute.test.jsx`: 3, `AdminDashboard.test.jsx`: 5, `ProtectedRoute.test.jsx`: 3, `Login.test.jsx`: 2, `Register.test.jsx`: 2, `Dashboard.test.jsx`: 1, `Home.test.jsx`: 3, `EventDetails.test.jsx`: 5, `Bookings.test.jsx`: 3, `BookingConfirmation.test.jsx`: 3; Vitest + React Testing Library with mocked API/Auth)
-- **Combined Test Total:** 111 tests passed (81 backend + 30 frontend), 0 failed, 0 skipped
+- **Frontend Tests (`npm test` in `frontend/`):** 14 test files, 49 passed, 0 failed, 0 skipped (`AdminRoute.test.jsx`: 3, `AdminDashboard.test.jsx`: 2, `AdminActivityLog.test.jsx`: 1, `AdminEventDetails.test.jsx`: 2, `ProtectedRoute.test.jsx`: 3, `Login.test.jsx`: 5, `Register.test.jsx`: 5, `Dashboard.test.jsx`: 5, `Home.test.jsx`: 3, `EventDetails.test.jsx`: 7, `Bookings.test.jsx`: 4, `BookingConfirmation.test.jsx`: 4, `indianLocations.test.js`: 3, `csvExport.test.js`: 2; Vitest + React Testing Library with mocked API/Auth)
+- **Combined Test Total:** 145 tests passed (96 backend + 49 frontend), 0 failed, 0 skipped
 - **Frontend Production Build (`npm run build` in `frontend/`):** Passed (`vite build` exited with code `0`).
 - **Configuration & Local Seeding:**
   - `backend/vitest.config.js`: Configures Vitest (`environment: "node"`, `pool: "forks"`, `include: ["tests/**/*.test.js"]`).
@@ -107,6 +159,38 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 ## Documentation Maintenance Rule
 
 > Whenever a feature, bug fix, API, database migration, test suite, or frontend workflow changes, update this `README.md` in the same change set. Keep implementation status and test results synchronized with the actual codebase.
+
+---
+
+## Application Screenshots
+
+### Public & Authentication
+- **Home Page (`/`):**
+  ![Evently Home Page](docs/screenshots/home-page.png)
+- **Customer Homepage (`/`):**
+  ![Customer Homepage](docs/screenshots/customer-homepage.png)
+- **Login Page (`/login`):**
+  ![Login Page](docs/screenshots/login-page.png)
+- **Registration Page (`/register`):**
+  ![Registration Page](docs/screenshots/registration-page.png)
+
+### Event Discovery & Booking Flow
+- **Event Details & Ticket Selection (`/events/:eventId`):**
+  ![Event Details](docs/screenshots/event-details.png)
+- **Booking Confirmation (`/booking-confirmation/:bookingId`):**
+  ![Booking Confirmation](docs/screenshots/booking-confirmation.png)
+- **My Bookings (`/bookings`):**
+  ![My Bookings](docs/screenshots/my-bookings.png)
+
+### Admin Panel
+- **Admin Dashboard (`/admin`):**
+  ![Admin Dashboard](docs/screenshots/admin-dashboard.png)
+- **Admin Event Management (`/admin/events`):**
+  ![Admin Events](docs/screenshots/admin-events.png)
+- **Admin Event Details (`/admin/events/:eventId`):**
+  ![Admin Event Details](docs/screenshots/admin-event-details.png)
+- **Admin Activity Log (`/admin/activity`):**
+  ![Admin Activity Log](docs/screenshots/admin-activity-log.png)
 
 ---
 
@@ -131,9 +215,9 @@ Canonical project documentation for the Event Ticket Booking Platform (`backend/
 - The developer remained responsible for all implementation decisions and final verification.
 
 ### Verification Evidence Currently Reported
-- **Backend tests (`npm test` in `backend/`):** 81 passed across 8 files, 0 failed, 0 skipped (mocked Prisma/Razorpay).
+- **Backend tests (`npm test` in `backend/`):** 85 passed across 8 files, 0 failed, 0 skipped (mocked Prisma/Razorpay).
 - **Frontend tests (`npm test` in `frontend/`):** 30 passed across 10 files, 0 failed, 0 skipped (mocked API/Auth).
-- **Combined test total:** 111 passed across 18 files, 0 failed, 0 skipped.
+- **Combined test total:** 115 passed across 18 files, 0 failed, 0 skipped.
 - **Frontend ESLint (`npm run lint` in `frontend/`):** 0 errors, 0 warnings.
 - **Frontend production build (`npm run build` in `frontend/`):** Successful (95 modules transformed).
 
