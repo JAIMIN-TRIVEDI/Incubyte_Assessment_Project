@@ -161,8 +161,14 @@ The platform enables **customers** to browse, search, and filter published event
 > Whenever a feature, bug fix, API, database migration, test suite, or frontend workflow changes, update this `README.md` in the same change set. Keep implementation status and test results synchronized with the actual codebase.
 
 ### Deployment Status
-- **Backend (Vercel):** Deployed at `https://evently-backend-eta.vercel.app` (serverless Express + Prisma 7 + PostgreSQL).
-- **Frontend (Vercel):** Configured with same-origin `/api` proxy rewrite to `https://evently-backend-eta.vercel.app` in `frontend/vercel.json`.
+- **Backend (Vercel):** Deployed at `https://evently-backend-eta.vercel.app` (serverless Express + Prisma 7 + Neon PostgreSQL).
+- **Frontend (Vercel):** Deployed on Vercel with same-origin `/api` proxy rewrite to `https://evently-backend-eta.vercel.app` in `frontend/vercel.json`.
+- **Production Database:** Neon PostgreSQL migrations deployed (`prisma migrate deploy`) and demo dataset populated via `backend/prisma/seed-demo.js`.
+
+### Demo Data Seeder (`backend/prisma/seed-demo.js`)
+- **Purpose:** Idempotently populates demo customers (`demo.aarav@evently.test` .. `demo.rohan@evently.test`), 5 Indian venues, 15 events across all 7 categories, ticket types, and 24 sample bookings (`CONFIRMED`, `PENDING`, `CANCELLED`, `EXPIRED`) without creating fake Razorpay payments.
+- **Required Env Vars:** `RUN_DEMO_SEED=true`, `DATABASE_URL`, `DEMO_CUSTOMER_PASSWORD` (≥ 8 chars), and an existing `ADMIN` user (from `prisma/seed.js`).
+- **Run Manually:** `RUN_DEMO_SEED=true DEMO_CUSTOMER_PASSWORD=<password> node prisma/seed-demo.js` (from `backend/`).
 
 ---
 

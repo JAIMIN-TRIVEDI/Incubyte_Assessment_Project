@@ -34,7 +34,7 @@
 The following functionality has been manually verified against the running Evently application:
 
 - **Razorpay Test Mode:** Order creation, checkout flow, payment signature verification, and webhook processing were manually tested successfully using Razorpay Test Mode.
-- **Live Browser Workflows:** Registration, login, event discovery, event details, ticket booking, booking confirmation, My Bookings, eligible booking cancellation, and administrative workflows were manually tested successfully.
+- **Live Browser Workflows:** Registration, login, event discovery, event details, ticket booking, booking confirmation, My Bookings, eligible booking cancellation, and administrative workflows were manually tested successfully against the deployed production environment (Neon PostgreSQL + Vercel).
 
 Automated backend and frontend tests additionally verify controller, service, routing, authentication, and UI logic.
 
